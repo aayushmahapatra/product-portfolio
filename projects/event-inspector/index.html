@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Event Inspector · Aayush Mahapatra</title>
+<meta name="description" content="Event Inspector: a tracking-plan studio with a live event debugger, validation and funnel, plus an REA teardown of how six public product sites load analytics. Company Stack layer 5 of 5 by Aayush Mahapatra.">
+<meta name="theme-color" content="#07121A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../../assets/base.css">
+<script src="../../assets/theme.js"></script>
+<style>
+/* Page-specific styles for Event Inspector. Shared tokens only. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tnum { font-variant-numeric: tabular-nums; }
+@media (max-width: 440px) { .brand .brand-name { display: none; } }
+[role="tabpanel"] { margin-top: 1.5rem; }
+[role="tabpanel"][hidden] { display: none; }
+.tab:focus-visible { outline-offset: 1px; }
+h2.sec { font-size: clamp(1.35rem, 2.4vw, 1.7rem); letter-spacing: -0.02em; margin: 0 0 0.35rem; }
+.sec-sub { color: var(--muted); margin: 0 0 1rem; max-width: 46rem; }
+.head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+
+/* Studio shell */
+.studio { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+.s-bar { display: flex; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel-2); min-width: 0; flex-wrap: wrap; }
+.s-bar > i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.s-bar .path { margin-left: 0.4rem; font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 8rem; }
+.s-body { padding: clamp(0.85rem, 2.4vw, 1.4rem); display: grid; gap: 1.1rem; min-width: 0; }
+
+/* KPIs */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+@media (min-width: 820px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi { min-width: 0; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); display: grid; gap: 0.1rem; position: relative; overflow: hidden; }
+.kpi::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--kc, var(--line)); }
+.kpi .k-label { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .k-val { font-family: var(--f-display); font-size: clamp(1.4rem, 2.6vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi .k-sub { font-size: 0.76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi.k-ok { --kc: var(--ok); } .kpi.k-info { --kc: var(--accent); } .kpi.k-warn { --kc: var(--warm); } .kpi.k-bad { --kc: var(--bad); }
+.kpi.k-bad .k-val { color: var(--bad); }
+
+/* Toggle switch */
+.switch { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; font-size: 0.85rem; font-weight: 600; user-select: none; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .trk { width: 36px; height: 20px; border-radius: 999px; background: var(--line); position: relative; transition: background .18s; flex: none; }
+.switch .trk::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); transition: transform .18s; }
+.switch input:checked + .trk { background: var(--bad); }
+.switch input:checked + .trk::after { transform: translateX(16px); background: #fff; }
+.switch input:focus-visible + .trk { outline: 2px solid var(--accent); outline-offset: 3px; }
+.bugbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.7rem 0.9rem; border: 1px dashed var(--line); border-radius: 12px; background: var(--bg-2); }
+.bugbar.on { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); background: color-mix(in srgb, var(--bad) 6%, var(--bg-2)); }
+.buglist { font-size: 0.8rem; color: var(--muted); margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.buglist li { font-family: var(--f-mono); font-size: 0.7rem; padding: 0.15rem 0.45rem; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
+.bugbar.on .buglist li { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+
+/* Main grid: demo app + debugger */
+.lab { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 980px) { .lab { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); } }
+.pane { border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2); min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pane-head h3 { margin: 0; font-family: var(--f-mono); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 0.5rem; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+
+/* Demo app (Relay) */
+.app { background: var(--panel); margin: 0.85rem; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 25rem; }
+.app-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--line); }
+.app-logo { display: inline-flex; align-items: center; gap: 0.45rem; font-family: var(--f-display); font-weight: 700; }
+.app-logo i { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--ok), var(--accent)); display: block; }
+.app-url { font-family: var(--f-mono); font-size: 0.68rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.stepper { list-style: none; margin: 0; padding: 0.65rem 0.9rem 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.stepper li { display: grid; gap: 0.3rem; font-family: var(--f-mono); font-size: 0.58rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; min-width: 0; }
+.stepper li::before { content: ""; height: 4px; border-radius: 2px; background: var(--line); }
+.stepper li.done::before { background: var(--ok); }
+.stepper li.cur::before { background: var(--accent); }
+.stepper li.cur { color: var(--ink); }
+.stepper li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen { padding: 1rem 0.95rem 1.1rem; display: grid; gap: 0.85rem; align-content: start; flex: 1; }
+.screen h4 { font-family: var(--f-display); font-size: 1.25rem; letter-spacing: -0.02em; margin: 0; line-height: 1.2; }
+.screen p.hint { margin: -0.4rem 0 0; color: var(--muted); font-size: 0.86rem; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.check { display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; font-size: 0.9rem; background: var(--bg-2); }
+.check:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.check input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+.check input:checked + span { color: var(--muted); text-decoration: line-through; }
+.check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+.plan { border: 1px solid var(--line); border-radius: 11px; padding: 0.75rem; display: grid; gap: 0.2rem; cursor: pointer; background: var(--bg-2); min-width: 0; }
+.plan:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.plan:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.plan b { font-family: var(--f-display); font-size: 1.2rem; }
+.plan span { font-size: 0.78rem; color: var(--muted); }
+.done-card { border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); border-radius: 11px; padding: 0.9rem; display: grid; gap: 0.35rem; }
+.grid2 { display: grid; gap: 0.7rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+
+/* Debugger console */
+.dbg-tools { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.dbg-tools .select { padding: 0.32rem 0.5rem; font-size: 0.78rem; border-radius: 8px; width: auto; }
+.stream { list-style: none; margin: 0; padding: 0; font-family: var(--f-mono); font-size: 0.76rem; overflow-y: auto; max-height: 31rem; min-height: 16rem; flex: 1; }
+.ev { border-bottom: 1px solid var(--line); padding: 0.55rem 0.85rem; display: grid; gap: 0.3rem; min-width: 0; position: relative; }
+.ev::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--vc, var(--line)); }
+.ev.v-pass { --vc: var(--ok); } .ev.v-missing { --vc: var(--warm); } .ev.v-unknown, .ev.v-type { --vc: var(--bad); }
+.ev.fresh { animation: evin .7s ease; }
+@keyframes evin { from { background: color-mix(in srgb, var(--accent) 14%, transparent); } to { background: transparent; } }
+.ev-top { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; min-width: 0; }
+.ev-ts { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ev-name { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.ev-top .pill { margin-left: auto; }
+.ev-props { color: var(--muted); overflow-wrap: anywhere; line-height: 1.5; }
+.ev-props .k { color: var(--accent); }
+.ev-props .s { color: var(--ok); }
+.ev-props .n { color: var(--warm); }
+.ev-issue { font-family: var(--f-body); font-size: 0.78rem; color: var(--bad); }
+.ev.v-missing .ev-issue { color: var(--warm); }
+.ev-empty { padding: 2rem 1rem; text-align: center; color: var(--muted); font-family: var(--f-body); font-size: 0.86rem; }
+.dbg-foot { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); }
+
+/* Funnel + coverage */
+.insights { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 980px) { .insights { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+.card { border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2); padding: 1rem; min-width: 0; display: grid; gap: 0.8rem; align-content: start; }
+.card h3 { margin: 0; font-size: 1.05rem; letter-spacing: -0.01em; }
+.funnel { display: grid; gap: 0.7rem; }
+.f-row { display: grid; gap: 0.3rem; min-width: 0; }
+.f-lab { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.82rem; min-width: 0; }
+.f-lab code { font-family: var(--f-mono); font-size: 0.76rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f-lab .num { font-family: var(--f-mono); font-size: 0.76rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.f-track { height: 22px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); position: relative; overflow: hidden; display: flex; }
+.f-bar { height: 100%; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, var(--ok))); transition: width .35s ease; }
+.f-lost { height: 100%; background: repeating-linear-gradient(135deg, var(--bad) 0 4px, transparent 4px 8px); opacity: .75; }
+.f-you { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-family: var(--f-mono); font-size: 0.62rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.f-you.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.f-you.lost { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
+.f-conv { font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.76rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend i { width: 12px; height: 8px; border-radius: 2px; display: inline-block; }
+.cov { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.ring { width: 112px; height: 112px; flex: none; }
+.ring circle { fill: none; stroke-width: 10; }
+.ring .bg { stroke: var(--line); }
+.ring .fg { stroke: var(--ok); stroke-linecap: round; transition: stroke-dashoffset .4s ease; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.ring text { fill: var(--ink); font-family: var(--f-display); font-weight: 700; font-size: 22px; text-anchor: middle; }
+.ring text.sm { font-size: 9px; fill: var(--muted); font-family: var(--f-mono); font-weight: 400; letter-spacing: 0.08em; }
+.cov-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-family: var(--f-mono); font-size: 0.74rem; flex: 1; min-width: 12rem; }
+.cov-list li { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); }
+.cov-list li.hit { color: var(--ink); }
+.cov-list .dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); flex: none; }
+.cov-list li.hit .dot { background: var(--ok); border-color: var(--ok); }
+.cov-list li.bad .dot { background: var(--bad); border-color: var(--bad); }
+
+/* Tracking plan table */
+.plan-tools { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: end; }
+.plan-tools .field { flex: 1 1 12rem; min-width: 0; }
+.plan-tools .field.narrow { flex: 0 1 11rem; }
+.plan-tools .input, .plan-tools .select { padding: 0.5rem 0.7rem; font-size: 0.86rem; }
+.tbl.plan-tbl { min-width: 46rem; }
+.plan-tbl td { vertical-align: top; }
+.plan-tbl code { font-family: var(--f-mono); font-size: 0.8rem; }
+.plan-tbl td:first-child code { color: var(--ink); font-weight: 500; }
+.props { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.prop { font-family: var(--f-mono); font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); white-space: nowrap; }
+.prop b { color: var(--ink); font-weight: 500; }
+.prop.req b::after { content: "*"; color: var(--warm); }
+.plan-tbl tr.flash td { animation: rowf 1.2s ease; }
+@keyframes rowf { from { background: color-mix(in srgb, var(--accent) 16%, transparent); } to { background: transparent; } }
+.seen { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+
+/* Teardown */
+.td-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .td-grid.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.chips { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.chip { border: 1px solid var(--line); border-radius: 12px; padding: 0.75rem 0.85rem; background: var(--panel); display: grid; gap: 0.15rem; min-width: 0; }
+.chip b { font-family: var(--f-display); font-size: 1.05rem; }
+.chip span { font-size: 0.78rem; color: var(--muted); }
+.chip.blocked { border-style: dashed; }
+.chip.blocked b { color: var(--muted); }
+.bars { display: grid; gap: 0.75rem; }
+.bar-row { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr); gap: 0.6rem; align-items: center; }
+.bar-row .site { font-family: var(--f-mono); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-pair { display: grid; gap: 3px; min-width: 0; }
+.hb { display: grid; grid-template-columns: minmax(0, 1fr) 2rem; align-items: center; gap: 0.4rem; min-width: 0; }
+.hb .trk2 { display: block; min-width: 0; }
+.hb i { display: block; height: 11px; border-radius: 3px; min-width: 2px; }
+.hb .a { background: var(--accent); }
+.hb .t { background: var(--warm); }
+.hb em { font-style: normal; font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.axis-note { font-family: var(--f-mono); font-size: 0.68rem; color: var(--muted); }
+.matrix td { text-align: center; }
+.matrix td:first-child { text-align: left; }
+.matrix th:not(:first-child) { text-align: center; }
+.yes { color: var(--ok); font-family: var(--f-mono); font-size: 0.78rem; }
+.no { color: var(--muted); opacity: .6; }
+.arch { width: 100%; height: auto; display: block; }
+.arch .box { fill: var(--panel); stroke: var(--line); }
+.arch .box.hi { stroke: var(--accent); }
+.arch .box.warn { stroke: var(--warm); }
+.arch text { fill: var(--ink); font-family: var(--f-body); font-size: 13px; }
+.arch text.sub { fill: var(--muted); font-size: 10.5px; font-family: var(--f-mono); }
+.arch .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.arch .ln.dash { stroke-dasharray: 4 4; }
+.arch .ah { fill: var(--muted); }
+.arch-scroll { overflow-x: auto; }
+.arch-scroll svg { min-width: 640px; }
+.takeaways { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; counter-reset: tk; }
+.takeaways li { counter-increment: tk; border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 1rem 0.85rem 3rem; position: relative; background: var(--panel); color: var(--muted); }
+.takeaways li::before { content: counter(tk); position: absolute; left: 1rem; top: 0.85rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent-ink); background: var(--accent); }
+.takeaways b { color: var(--ink); }
+.note { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); }
+.spec-callout { display: flex; gap: 0.75rem; align-items: flex-start; }
+.spec-callout svg { width: 20px; height: 20px; flex: none; color: var(--accent); margin-top: 0.15rem; }
+.spec-callout p { margin: 0; }
+.spec-body h3 { font-size: 1.05rem; margin: 1.1rem 0 0.4rem; }
+</style>
+</head>
+<body>
+
+<nav class="pnav" aria-label="Page">
+  <div class="wrap">
+    <a class="back" href="../../index.html#stack">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Back to portfolio
+    </a>
+    <div class="nav-right">
+      <a class="brand" href="../../index.html" aria-label="Aayush Mahapatra, home"><span class="mark" aria-hidden="true">AM</span><span class="brand-name">Aayush Mahapatra</span></a>
+      <button class="icon-btn" id="theme" type="button"></button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <header class="phero">
+    <div class="wrap">
+      <span class="concept">Company Stack · Layer 5 of 5 · Analytics &amp; experimentation</span>
+      <h1>Event Inspector</h1>
+      <p class="lede">Product decisions are only as good as the events behind them. Event Inspector is a tracking-plan studio: click through a demo app, watch every event land in a live debugger, and see bad instrumentation get caught before it bends a funnel.</p>
+      <div class="facts-row">
+        <span><b>Layer:</b> Analytics &amp; experimentation</span>
+        <span><b>Vendors studied:</b> 6 public sites</span>
+        <span><b>Built with:</b> HTML/CSS/JS</span>
+        <span><b>REA teardown:</b> 2026-10-25</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Project views">
+        <button class="tab" type="button" role="tab" id="tab-prototype" aria-controls="prototype" aria-selected="true">Prototype</button>
+        <button class="tab" type="button" role="tab" id="tab-teardown" aria-controls="teardown" aria-selected="false" tabindex="-1">REA teardown</button>
+        <button class="tab" type="button" role="tab" id="tab-spec" aria-controls="spec" aria-selected="false" tabindex="-1">PM spec</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- ============ PROTOTYPE ============ -->
+    <section id="prototype" role="tabpanel" aria-labelledby="tab-prototype" tabindex="0">
+      <div class="studio">
+        <div class="s-bar">
+          <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+          <span class="path">inspector.relay.example / workspace / tracking-plan v3</span>
+          <span class="sample-note">Sample data · prototype · no live vendor calls</span>
+        </div>
+        <div class="s-body">
+          <div class="kpis" aria-live="polite">
+            <div class="kpi k-info"><span class="k-label">Events this session</span><span class="k-val" id="k-events">0</span><span class="k-sub" id="k-events-sub">from the demo app</span></div>
+            <div class="kpi k-ok" id="kpi-valid"><span class="k-label">Pass rate</span><span class="k-val" id="k-valid">0%</span><span class="k-sub" id="k-valid-sub">validated against plan</span></div>
+            <div class="kpi k-ok"><span class="k-label">Plan coverage</span><span class="k-val" id="k-cov">0%</span><span class="k-sub" id="k-cov-sub">live events seen valid</span></div>
+            <div class="kpi k-warn" id="kpi-issues"><span class="k-label">Issues caught</span><span class="k-val" id="k-issues">0</span><span class="k-sub" id="k-issues-sub">before they hit dashboards</span></div>
+          </div>
+
+          <div class="bugbar" id="bugbar">
+            <label class="switch" for="bug-toggle">
+              <input type="checkbox" id="bug-toggle">
+              <span class="trk" aria-hidden="true"></span>
+              Buggy instrumentation
+            </label>
+            <ul class="buglist" aria-label="Bugs this toggle introduces">
+              <li>typo: projct_created</li>
+              <li>teammate_invited without role</li>
+              <li>mrr_usd sent as string</li>
+              <li>step_index sent as string</li>
+            </ul>
+          </div>
+
+          <div class="lab">
+            <!-- Demo app -->
+            <div class="pane">
+              <div class="pane-head">
+                <h3>Demo app · Relay</h3>
+                <button class="btn ghost small" type="button" id="reset">Reset session</button>
+              </div>
+              <div class="app">
+                <div class="app-top">
+                  <span class="app-logo"><i aria-hidden="true"></i>Relay</span>
+                  <span class="app-url" id="app-url">app.relay.example/signup</span>
+                </div>
+                <ol class="stepper" id="stepper" aria-label="Demo progress"></ol>
+                <div class="screen" id="screen" aria-live="polite"></div>
+              </div>
+            </div>
+
+            <!-- Debugger -->
+            <div class="pane">
+              <div class="pane-head">
+                <h3><span class="live-dot" aria-hidden="true"></span>Live event debugger <span class="pill info">Special feature</span></h3>
+                <div class="dbg-tools">
+                  <label class="sr-only" for="stream-filter">Filter events</label>
+                  <select class="select" id="stream-filter">
+                    <option value="all">All events</option>
+                    <option value="issues">Issues only</option>
+                    <option value="pass">Passing only</option>
+                  </select>
+                  <button class="btn ghost small" type="button" id="clear">Clear</button>
+                </div>
+              </div>
+              <ul class="stream" id="stream" aria-label="Event stream, newest first"></ul>
+              <div class="dbg-foot"><span id="dbg-count">0 events</span><span>validated against tracking plan v3</span></div>
+            </div>
+          </div>
+
+          <div class="insights">
+            <div class="card">
+              <div class="head-row">
+                <h3>Activation funnel</h3>
+                <span class="pill">Sample cohort + your session</span>
+              </div>
+              <div class="legend">
+                <span><i style="background: var(--accent)"></i>Users with a valid event</span>
+                <span><i style="background: repeating-linear-gradient(135deg, var(--bad) 0 3px, transparent 3px 6px)"></i>Lost to bad data (your session)</span>
+              </div>
+              <div class="funnel" id="funnel"></div>
+              <p class="note" id="funnel-note">Bars are drawn to scale against step 1. Sample cohort: 1,240 fictional signups, last 7 days.</p>
+            </div>
+            <div class="card">
+              <div class="head-row">
+                <h3>Tracking plan coverage</h3>
+                <span class="pill" id="cov-pill">0 of 6</span>
+              </div>
+              <div class="cov">
+                <svg class="ring" viewBox="0 0 112 112" role="img" aria-labelledby="ring-t" id="ring">
+                  <title id="ring-t">Coverage</title>
+                  <circle class="bg" cx="56" cy="56" r="46"/>
+                  <circle class="fg" id="ring-fg" cx="56" cy="56" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+                  <text x="56" y="60" id="ring-val">0%</text>
+                  <text x="56" y="76" class="sm">COVERED</text>
+                </svg>
+                <ul class="cov-list" id="cov-list"></ul>
+              </div>
+              <p class="note">Coverage = live plan events seen at least once with a passing payload, divided by all live plan events.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="head-row">
+              <h3>Tracking plan · Relay web app</h3>
+              <span class="pill"><span id="plan-count">0</span> events · owner-reviewed</span>
+            </div>
+            <div class="plan-tools">
+              <div class="field">
+                <label for="plan-q">Search events or properties</label>
+                <input class="input" id="plan-q" type="search" placeholder="e.g. plan_upgraded or mrr_usd" autocomplete="off">
+              </div>
+              <div class="field narrow">
+                <label for="plan-status">Status</label>
+                <select class="select" id="plan-status">
+                  <option value="">All statuses</option>
+                  <option>Live</option>
+                  <option>In review</option>
+                  <option>Planned</option>
+                </select>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl plan-tbl">
+                <thead><tr><th scope="col">Event</th><th scope="col">Properties (* required)</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Seen</th></tr></thead>
+                <tbody id="plan-body"></tbody>
+              </table>
+            </div>
+            <p class="note">Naming convention: object_action in snake_case, past tense (project_created, not CreateProject). Properties are snake_case with a declared type.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TEARDOWN ============ -->
+    <section id="teardown" role="tabpanel" aria-labelledby="tab-teardown" tabindex="0" hidden>
+      <div class="td-grid">
+        <div class="card">
+          <div class="head-row">
+            <h2 class="sec">What I captured</h2>
+            <span class="pill">REA · capture_browser_scenario</span>
+          </div>
+          <p class="sec-sub">Six public home pages, loaded in headless Chromium as a fresh visitor (en-US locale, UTC clock, empty storage). Each run: open the page, wait 8 seconds, record every network request. No clicks, no sign-in, consent banners left as shown. The capture machine sits on an Indian IP: stripe.com redirected to /in. Sites that wait for consent will undercount.</p>
+          <div class="chips">
+            <div class="chip"><b>notion.com</b><span>239 requests · 37 hosts</span></div>
+            <div class="chip"><b>linear.app</b><span>416 requests · 7 hosts</span></div>
+            <div class="chip"><b>vercel.com</b><span>105 requests · 4 hosts</span></div>
+            <div class="chip"><b>stripe.com</b><span>117 requests · 6 hosts</span></div>
+            <div class="chip"><b>duolingo.com</b><span>122 requests · 10 hosts</span></div>
+            <div class="chip"><b>flipkart.com</b><span>97 requests · 8 hosts</span></div>
+            <div class="chip blocked"><b>swiggy.com</b><span>Blocked · HTTP 403 to headless</span></div>
+            <div class="chip blocked"><b>zepto.com</b><span>Blocked · bot challenge, then 429</span></div>
+          </div>
+        </div>
+
+        <div class="td-grid two">
+          <div class="card">
+            <h3>Outside hosts vs tracking requests</h3>
+            <div class="legend">
+              <span><i style="background: var(--accent)"></i>Hosts outside the site's own domain</span>
+              <span><i style="background: var(--warm)"></i>Tracking requests on load</span>
+            </div>
+            <div class="bars" id="td-bars" role="img" aria-label="Bar chart. Outside hosts and tracking requests per site: notion 34 and 75, flipkart 2 and 12, stripe 2 and 8, linear 1 and 3, vercel 3 and 2, duolingo 8 and 1."></div>
+            <p class="axis-note">Each bar is scaled to the largest value in its series (34 hosts, 75 requests). Tracking = ad, analytics, RUM and first-party collector requests; consent tools excluded.</p>
+          </div>
+          <div class="card">
+            <h3>Where the events go</h3>
+            <p class="sec-sub" style="margin:0">The pattern behind the numbers: one loader, many destinations, and on 4 of 6 sites a collector on the company's own subdomain.</p>
+            <div class="arch-scroll">
+              <svg class="arch" viewBox="0 0 640 300" role="img" aria-labelledby="arch-t">
+                <title id="arch-t">Architecture: your page loads a consent tool and a tag manager or SDK; events go either straight to vendor hosts or through a first-party collector to a warehouse and downstream tools.</title>
+                <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+                <rect class="box hi" x="10" y="118" width="120" height="64" rx="10"/><text x="70" y="146" text-anchor="middle">Your page</text><text class="sub" x="70" y="164" text-anchor="middle">app + marketing</text>
+                <rect class="box warn" x="170" y="20" width="140" height="56" rx="10"/><text x="240" y="44" text-anchor="middle">Consent tool</text><text class="sub" x="240" y="61" text-anchor="middle">OneTrust · Transcend</text>
+                <rect class="box" x="170" y="122" width="140" height="56" rx="10"/><text x="240" y="146" text-anchor="middle">Tag manager / SDK</text><text class="sub" x="240" y="163" text-anchor="middle">GTM · vendor JS</text>
+                <rect class="box hi" x="170" y="224" width="140" height="56" rx="10"/><text x="240" y="248" text-anchor="middle">First-party collector</text><text class="sub" x="240" y="265" text-anchor="middle">e. / r. / fdp. subdomain</text>
+                <rect class="box" x="360" y="70" width="130" height="56" rx="10"/><text x="425" y="94" text-anchor="middle">Ad pixels</text><text class="sub" x="425" y="111" text-anchor="middle">Google · Meta · LinkedIn</text>
+                <rect class="box" x="360" y="160" width="130" height="56" rx="10"/><text x="425" y="184" text-anchor="middle">Error / RUM</text><text class="sub" x="425" y="201" text-anchor="middle">Sentry · New Relic</text>
+                <rect class="box hi" x="360" y="236" width="130" height="56" rx="10"/><text x="425" y="260" text-anchor="middle">Warehouse / CDP</text><text class="sub" x="425" y="277" text-anchor="middle">server side</text>
+                <rect class="box" x="520" y="200" width="110" height="92" rx="10"/><text x="575" y="232" text-anchor="middle">Product</text><text x="575" y="249" text-anchor="middle">analytics</text><text class="sub" x="575" y="268" text-anchor="middle">+ experiments</text>
+                <path class="ln dash" d="M130 136 C150 110,150 60,168 50" marker-end="url(#ah)"/>
+                <path class="ln" d="M130 150 L168 150" marker-end="url(#ah)"/>
+                <path class="ln" d="M130 164 C150 190,150 240,168 252" marker-end="url(#ah)"/>
+                <path class="ln dash" d="M240 76 L240 120" marker-end="url(#ah)"/>
+                <path class="ln" d="M310 140 C335 130,335 100,358 98" marker-end="url(#ah)"/>
+                <path class="ln" d="M310 158 C335 165,335 186,358 188" marker-end="url(#ah)"/>
+                <path class="ln" d="M310 252 L358 262" marker-end="url(#ah)"/>
+                <path class="ln" d="M490 262 L518 254" marker-end="url(#ah)"/>
+              </svg>
+            </div>
+            <p class="note">Dashed = gates (consent decides what the loader may fire). Diagram summarises observed hosts; the server-side leg is inferred, not captured.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Vendor comparison (what loaded on a logged-out home page)</h3>
+          <div class="tbl-wrap">
+            <table class="tbl matrix">
+              <thead><tr><th scope="col">Category</th><th scope="col">Notion</th><th scope="col">Linear</th><th scope="col">Vercel</th><th scope="col">Stripe</th><th scope="col">Duolingo</th><th scope="col">Flipkart</th></tr></thead>
+              <tbody>
+                <tr><td>Tag manager (GTM)</td><td class="yes">10</td><td class="no">none</td><td class="no">none</td><td class="yes">2</td><td class="yes">1</td><td class="no">none</td></tr>
+                <tr><td>Ad pixels (Google, Meta, LinkedIn, X, Bing)</td><td class="yes">53</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td></tr>
+                <tr><td>Web analytics (GA4)</td><td class="yes">2</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td></tr>
+                <tr><td>Product analytics (Segment, Amplitude, Mixpanel, PostHog, Heap)</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td></tr>
+                <tr><td>Experimentation (Statsig, LaunchDarkly, Optimizely)</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td></tr>
+                <tr><td>Session replay</td><td class="yes">Clarity 1</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="no">none</td></tr>
+                <tr><td>Error / RUM</td><td class="yes">Sentry 1</td><td class="yes">Sentry 1</td><td class="yes">Sentry 2</td><td class="no">none</td><td class="no">none</td><td class="yes">New Relic 7</td></tr>
+                <tr><td>First-party collector host</td><td class="yes">via Splunk 4</td><td class="yes">e. 2</td><td class="no">none</td><td class="yes">r. / q. 6</td><td class="no">none</td><td class="yes">fdp 5</td></tr>
+                <tr><td>Consent tool</td><td class="yes">Transcend</td><td class="no">none</td><td class="no">none</td><td class="no">none</td><td class="yes">OneTrust</td><td class="no">none</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">Numbers are request counts during the 8-second load. "none" means not observed on this page for this visitor, not that the company never uses the vendor.</p>
+        </div>
+
+        <div class="card">
+          <h3>PM takeaways</h3>
+          <ol class="takeaways">
+            <li><b>Marketing tags and product analytics are separate stacks.</b> None of the six home pages loaded Segment, Amplitude, Mixpanel, PostHog, Heap or an experimentation SDK. Product events live behind login or behind first-party endpoints, so the tracking plan has to cover both surfaces on purpose.</li>
+            <li><b>First-party collection is the default at scale.</b> Four of six sites send telemetry to their own subdomains (Linear, Stripe, Flipkart, plus Notion via a log host). That survives ad blockers and keeps the vendor swappable. I would ship the same: one collector, many destinations.</li>
+            <li><b>Error monitoring is the most common "analytics" vendor.</b> Sentry or New Relic showed up on four of six. Data trust starts with knowing when the client breaks, not with a dashboard.</li>
+            <li><b>Consent changes what you measure.</b> Notion fired 75 tracking requests with no interaction; Duolingo, behind OneTrust with a geo lookup, fired one loader and no analytics hits. Same visitor, very different data. Funnels must say which consent state they count.</li>
+            <li><b>Lean is a choice.</b> Linear reached 1 outside host and Stripe 2, against 34 for Notion. Every extra tag is a privacy, performance and data-quality liability a PM has to justify.</li>
+          </ol>
+          <p class="note">Captured with REA on 2026-10-25 from public pages. Observations only; no vendor code reproduced. Swiggy, Zepto and Zomato blocked the headless browser, so Flipkart stands in as the Indian site.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SPEC ============ -->
+    <section id="spec" role="tabpanel" aria-labelledby="tab-spec" tabindex="0" hidden>
+      <div class="spec">
+        <nav class="spec-toc" aria-label="Spec contents">
+          <a href="#s-why">Why this layer</a>
+          <a href="#s-problem">Problem</a>
+          <a href="#s-users">Users</a>
+          <a href="#s-build">Build vs buy</a>
+          <a href="#s-metrics">Key metrics</a>
+          <a href="#s-reqs">Requirements</a>
+          <a href="#s-risks">Risks and trade-offs</a>
+          <a href="#s-first">What I'd ship first</a>
+        </nav>
+        <div class="spec-body">
+          <div class="callout spec-callout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+            <p>Concept project in the Company Stack series. Relay is a fictional product and all funnel numbers are sample data. Metrics below are targets, not results.</p>
+          </div>
+
+          <section id="s-why">
+            <h2>Why every company needs this layer</h2>
+            <p>Every roadmap call, pricing change and experiment readout rests on event data. Teams buy the pipes (a CDP, a product analytics tool, a flag service) because building ingestion, identity stitching and charting in house is slow and rarely a differentiator.</p>
+            <p>What teams cannot buy is <strong>trust in the data</strong>. That comes from a tracking plan people agree on, events that match it, and a fast way to see when they do not. That is the gap Event Inspector targets.</p>
+          </section>
+
+          <section id="s-problem">
+            <h2>Problem</h2>
+            <ul>
+              <li><strong>Silent breakage.</strong> A renamed event or a missing property does not throw an error. It just makes a funnel step drop, and the team debates a product problem that is really a data problem.</li>
+              <li><strong>Naming drift.</strong> Without a convention, the same action ships as Project Created, projectCreated and create_project. Every new analyst has to learn which one is real.</li>
+              <li><strong>Plans rot.</strong> Spreadsheet tracking plans fall out of date within a release or two because nothing checks the code against them.</li>
+              <li><strong>Consent blind spots.</strong> The teardown showed the same kind of visitor producing 75 tracking requests on one site and 1 on another. If a dashboard does not say which consent state it counts, its numbers are not comparable.</li>
+            </ul>
+          </section>
+
+          <section id="s-users">
+            <h2>Users</h2>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">User</th><th scope="col">Job to be done</th><th scope="col">What they need here</th></tr></thead>
+                <tbody>
+                  <tr><td>Product manager</td><td>Define what to measure for a launch and trust the readout</td><td>Plan editor, coverage score, funnel that excludes bad data</td></tr>
+                  <tr><td>Engineer</td><td>Instrument fast without guessing names or types</td><td>Live debugger, clear error per event, typed SDK from the plan</td></tr>
+                  <tr><td>Data analyst</td><td>Build models on clean, documented events</td><td>One source of truth, change history, unknown-event alerts</td></tr>
+                  <tr><td>Privacy / legal</td><td>Know what is collected and under which consent</td><td>PII flags per property, consent category per event</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-build">
+            <h2>Build vs buy</h2>
+            <p>Buy the pipes, build the guardrails. The table compares the common options at the level a PM needs for a first decision; pricing and limits change often and should be checked before signing.</p>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Option</th><th scope="col">Best at</th><th scope="col">Watch out for</th></tr></thead>
+                <tbody>
+                  <tr><td>Segment (CDP)</td><td>Collect once, route to many tools; protocols and schema enforcement</td><td>Cost grows with tracked users; it is a router, you still need an analysis tool</td></tr>
+                  <tr><td>Amplitude</td><td>Product analytics depth: funnels, retention, cohorts; built-in experiments</td><td>Taxonomy discipline still on you; event volume drives price</td></tr>
+                  <tr><td>Mixpanel</td><td>Fast self-serve funnels and flows for PMs</td><td>Same plan-drift risk; identity merge rules need care</td></tr>
+                  <tr><td>PostHog</td><td>Open source, self-host option; analytics, replay, flags and experiments in one</td><td>Self-hosting is real ops work; breadth over depth in some areas</td></tr>
+                  <tr><td>GA4</td><td>Free, marketing attribution, ties into Google Ads</td><td>Built for sessions and acquisition, not product funnels; sampling and quotas</td></tr>
+                  <tr><td>Build in house</td><td>Full control, data stays in your warehouse</td><td>Months of work before the first chart; ongoing on-call for ingestion</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p><strong>My call for a team like Relay:</strong> one first-party collector endpoint and a warehouse as the source of truth, a bought product analytics tool on top, and a thin in-house validation layer (this prototype) that runs in dev, in CI and on a sample of production traffic.</p>
+          </section>
+
+          <section id="s-metrics">
+            <h2>Key metrics (targets)</h2>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Why</th></tr></thead>
+                <tbody>
+                  <tr><td>Tracking plan coverage</td><td>Target: 95% of live events firing with a valid payload</td><td>Planned but unseen events are dashboards waiting to mislead</td></tr>
+                  <tr><td>Validation pass rate</td><td>Target: 99% of production events</td><td>Below this, funnel steps move for data reasons</td></tr>
+                  <tr><td>Unknown events in production</td><td>Target: under 0.5% of volume</td><td>Measures naming drift and typos that slipped past CI</td></tr>
+                  <tr><td>Time to detect a broken event</td><td>Target: under 1 hour in production, 0 in CI for planned events</td><td>Bad data compounds every hour it flows</td></tr>
+                  <tr><td>Events collected without required consent</td><td>Target: 0</td><td>Privacy obligations are not a percentage game</td></tr>
+                  <tr><td>Decisions using a plan-verified funnel</td><td>Target: 80% of launch reviews</td><td>The point of the layer is decisions, not data</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-reqs">
+            <h2>Requirements</h2>
+            <h3>Must</h3>
+            <ul>
+              <li>Tracking plan with event name, typed properties, required flag, owner and status (Planned, In review, Live).</li>
+              <li>Naming rule enforced: object_action, snake_case, past tense. Non-matching names flagged as unknown with a suggested match.</li>
+              <li>Per-event validation: pass, missing property, unknown event, wrong type or value.</li>
+              <li>Live debugger for dev and staging builds, newest first, filterable to issues.</li>
+              <li>Consent category per event; events above the visitor's consent level are dropped before they leave the page.</li>
+              <li>PII flag per property; flagged properties hashed or blocked by default.</li>
+            </ul>
+            <h3>Should</h3>
+            <ul>
+              <li>Typed SDK generated from the plan so wrong names fail at compile time.</li>
+              <li>CI check that fails a pull request when it emits an event that is not in the plan.</li>
+              <li>Funnel view that separates real drop-off from events rejected by validation.</li>
+              <li>Plan change history with reviewer sign-off.</li>
+            </ul>
+            <h3>Could</h3>
+            <ul>
+              <li>Sampled production validation with alerts to the event owner.</li>
+              <li>Sync plan to Segment Protocols, Amplitude or Mixpanel schemas.</li>
+              <li>Experiment readiness check: block a test launch if its exposure and goal events are not covered.</li>
+            </ul>
+          </section>
+
+          <section id="s-risks">
+            <h2>Risks and trade-offs</h2>
+            <ul>
+              <li><strong>Process tax.</strong> A strict plan slows engineers. Mitigation: generated SDK and suggestions make the right name the easiest one.</li>
+              <li><strong>Blocking vs observing.</strong> Dropping invalid events protects dashboards but loses data. Default: accept and quarantine in production, block in CI.</li>
+              <li><strong>Consent undercounts.</strong> Honouring consent means funnels miss some users. Show the consent state on every chart instead of hiding the gap.</li>
+              <li><strong>Vendor lock-in.</strong> SDK-per-vendor ties naming to one tool. A first-party collector keeps the plan portable.</li>
+              <li><strong>Ad blockers.</strong> Third-party hosts get blocked; first-party endpoints help, but must not be used to sidestep a user's consent choice.</li>
+            </ul>
+          </section>
+
+          <section id="s-first">
+            <h2>What I'd ship first</h2>
+            <ul>
+              <li><strong>Week 1 to 2:</strong> agree the naming convention and write the plan for the activation funnel only (5 to 7 events), with owners.</li>
+              <li><strong>Week 3 to 4:</strong> ship the dev debugger and validator, like the prototype, so engineers see errors as they click.</li>
+              <li><strong>Week 5 to 6:</strong> add the CI check and the funnel view that marks rejected events, then review coverage with the team.</li>
+              <li><strong>Later:</strong> consent categories, PII flags, typed SDK and production sampling, in that order.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="pfoot">
+  <div class="wrap">
+    <span>© 2026 Aayush Mahapatra</span>
+    <a href="../../index.html#stack">Back to portfolio</a>
+  </div>
+</footer>
+
+<script>
+'use strict';
+/* ---------- Model: tracking plan, validation, funnel (pure, no DOM) ---------- */
+var PLAN = [
+  { name: 'page_viewed', desc: 'Any screen shown', owner: 'Platform', status: 'Live',
+    props: { path: { type: 'string', req: true }, screen: { type: 'string', req: true } } },
+  { name: 'signup_completed', desc: 'Account created', owner: 'Growth', status: 'Live',
+    props: { method: { type: 'string', req: true, enumv: ['email', 'google'] }, plan: { type: 'string', req: true }, referrer: { type: 'string', req: false } } },
+  { name: 'onboarding_step_completed', desc: 'Checklist item done', owner: 'Growth', status: 'Live',
+    props: { step_name: { type: 'string', req: true }, step_index: { type: 'number', req: true } } },
+  { name: 'project_created', desc: 'First or later project', owner: 'Core', status: 'Live',
+    props: { project_id: { type: 'string', req: true }, template: { type: 'string', req: true, enumv: ['blank', 'sprint', 'roadmap'] }, is_first_project: { type: 'boolean', req: true } } },
+  { name: 'teammate_invited', desc: 'Invite sent', owner: 'Collaboration', status: 'Live',
+    props: { invite_count: { type: 'number', req: true }, role: { type: 'string', req: true, enumv: ['member', 'admin'] } } },
+  { name: 'plan_upgraded', desc: 'Paid plan started', owner: 'Monetisation', status: 'Live',
+    props: { plan: { type: 'string', req: true }, billing_period: { type: 'string', req: true, enumv: ['monthly', 'annual'] }, mrr_usd: { type: 'number', req: true } } },
+  { name: 'upgrade_viewed', desc: 'Pricing screen seen', owner: 'Monetisation', status: 'In review',
+    props: { source: { type: 'string', req: true } } },
+  { name: 'checklist_dismissed', desc: 'User hides onboarding', owner: 'Growth', status: 'Planned',
+    props: { steps_done: { type: 'number', req: true } } }
+];
+var FUNNEL = [
+  { event: 'signup_completed', label: 'Signed up', cohort: 1240 },
+  { event: 'onboarding_step_completed', label: 'Finished an onboarding step', cohort: 868 },
+  { event: 'project_created', label: 'Created a project', cohort: 571 },
+  { event: 'teammate_invited', label: 'Invited a teammate', cohort: 249 },
+  { event: 'plan_upgraded', label: 'Upgraded', cohort: 62 }
+];
+
+function lev(a, b) {
+  var m = a.length, n = b.length, d = [], i, j;
+  for (i = 0; i <= m; i++) { d[i] = [i]; }
+  for (j = 0; j <= n; j++) { d[0][j] = j; }
+  for (i = 1; i <= m; i++) for (j = 1; j <= n; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+function typeOf(v) { return v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v; }
+
+/* Returns { status: pass|missing|unknown|type, issues: [string] } */
+function validate(ev, plan) {
+  var spec = null, i;
+  for (i = 0; i < plan.length; i++) if (plan[i].name === ev.event) spec = plan[i];
+  if (!spec) {
+    var best = null, bd = 99;
+    plan.forEach(function (p) { var d = lev(ev.event.toLowerCase(), p.name); if (d < bd) { bd = d; best = p.name; } });
+    var msg = 'Not in the tracking plan.';
+    if (!/^[a-z]+(_[a-z]+)+$/.test(ev.event)) msg = 'Breaks naming rule (object_action, snake_case). ' + msg;
+    if (best && bd <= 3) msg += ' Did you mean ' + best + '?';
+    return { status: 'unknown', issues: [msg], suggestion: bd <= 3 ? best : null };
+  }
+  var issues = [], hasType = false, hasMissing = false;
+  Object.keys(spec.props).forEach(function (k) {
+    var p = spec.props[k], has = Object.prototype.hasOwnProperty.call(ev.props, k);
+    if (!has) { if (p.req) { issues.push('Missing required property ' + k + '.'); hasMissing = true; } return; }
+    var t = typeOf(ev.props[k]);
+    if (t !== p.type) { issues.push(k + ' should be ' + p.type + ', got ' + t + '.'); hasType = true; return; }
+    if (p.enumv && p.enumv.indexOf(ev.props[k]) < 0) { issues.push(k + ' must be one of ' + p.enumv.join(', ') + '.'); hasType = true; }
+  });
+  Object.keys(ev.props).forEach(function (k) { if (!spec.props[k]) issues.push('Unplanned property ' + k + ' (allowed, not documented).'); });
+  return { status: hasType ? 'type' : hasMissing ? 'missing' : 'pass', issues: issues, spec: spec };
+}
+
+/* Funnel: cohort + this session. A step counts for the session only with a passing event. */
+function computeFunnel(events, funnel) {
+  var top = funnel[0].cohort + 1;
+  return funnel.map(function (st, i) {
+    var valid = events.some(function (e) { return e.event === st.event && e.result.status === 'pass'; });
+    var tried = events.some(function (e) {
+      return e.result.status !== 'pass' && (e.event === st.event || e.result.suggestion === st.event);
+    });
+    var count = st.cohort + (valid ? 1 : 0);
+    var prev = i === 0 ? null : funnel[i - 1].cohort;
+    return { label: st.label, event: st.event, count: count, you: valid ? 'in' : tried ? 'lost' : 'out',
+      lost: !valid && tried ? 1 : 0, pct: count / top, conv: prev ? st.cohort / prev : 1 };
+  });
+}
+function computeCoverage(events, plan) {
+  var live = plan.filter(function (p) { return p.status === 'Live'; });
+  var rows = live.map(function (p) {
+    var ok = events.some(function (e) { return e.event === p.name && e.result.status === 'pass'; });
+    var bad = !ok && events.some(function (e) { return (e.event === p.name || e.result.suggestion === p.name) && e.result.status !== 'pass'; });
+    return { name: p.name, ok: ok, bad: bad };
+  });
+  var hit = rows.filter(function (r) { return r.ok; }).length;
+  return { rows: rows, hit: hit, total: live.length, pct: live.length ? hit / live.length : 0 };
+}
+
+/* ---------- View ---------- */
+(function () {
+  if (typeof document === 'undefined') return;
+  var $ = function (id) { return document.getElementById(id); };
+  initThemeToggle($('theme'));
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var STEPS = ['Sign up', 'Onboard', 'Project', 'Invite', 'Upgrade'];
+  var state;
+  function fresh() {
+    return { events: [], screen: 0, checks: [false, false, false], projects: 0, invites: 0,
+      form: { name: 'Priya Shah', email: 'priya@acme.example', project: 'Q4 launch', template: 'sprint', invite: 'dev@acme.example', role: 'member', period: 'annual' },
+      lastFresh: -1 };
+  }
+  state = fresh();
+  function buggy() { return $('bug-toggle').checked; }
+
+  var seq = 0;
+  function emit(name, props) {
+    var e = { id: ++seq, ts: new Date(), event: name, props: props };
+    e.result = validate(e, PLAN);
+    state.events.push(e);
+    state.lastFresh = e.id;
+  }
+  var SCREENS = [
+    { path: '/signup', screen: 'signup' }, { path: '/onboarding', screen: 'onboarding' },
+    { path: '/projects/new', screen: 'create_project' }, { path: '/invite', screen: 'invite' }, { path: '/billing/upgrade', screen: 'upgrade' },
+    { path: '/home', screen: 'home' }
+  ];
+  function go(i) {
+    state.screen = i;
+    emit('page_viewed', { path: SCREENS[i].path, screen: SCREENS[i].screen });
+    if (i === 4) emit('upgrade_viewed', { source: 'onboarding' });
+  }
+
+  var ACTIONS = {
+    signup: function (method) {
+      emit('signup_completed', { method: method, plan: 'free', referrer: 'portfolio_demo' });
+      go(1);
+    },
+    check: function (idx) {
+      if (state.checks[idx]) return;
+      state.checks[idx] = true;
+      var names = ['connect_calendar', 'pick_theme', 'import_tasks'];
+      emit('onboarding_step_completed', { step_name: names[idx], step_index: buggy() ? String(idx + 1) : idx + 1 });
+    },
+    create: function () {
+      state.projects++;
+      emit(buggy() ? 'projct_created' : 'project_created', { project_id: 'prj_' + (1040 + seq), template: state.form.template, is_first_project: state.projects === 1 });
+      go(3);
+    },
+    invite: function () {
+      state.invites++;
+      var p = { invite_count: 1 };
+      if (!buggy()) p.role = state.form.role;
+      emit('teammate_invited', p);
+      go(4);
+    },
+    upgrade: function () {
+      var annual = state.form.period === 'annual';
+      var mrr = annual ? 10 : 12;
+      emit('plan_upgraded', { plan: 'pro', billing_period: state.form.period, mrr_usd: buggy() ? mrr.toFixed(2) : mrr });
+      go(5);
+    }
+  };
+
+  /* Demo app screens */
+  function renderApp() {
+    var s = state.screen;
+    $('app-url').textContent = 'app.relay.example' + SCREENS[s].path;
+    $('stepper').innerHTML = STEPS.map(function (n, i) {
+      var c = i < s ? 'done' : i === s ? 'cur' : '';
+      return '<li class="' + c + '"' + (i === s ? ' aria-current="step"' : '') + '><span>' + n + '</span></li>';
+    }).join('');
+    var f = state.form, h = '';
+    if (s === 0) {
+      h = '<h4>Create your Relay workspace</h4><p class="hint">Fires signup_completed and page_viewed.</p>' +
+        '<div class="field"><label for="a-name">Full name</label><input class="input" id="a-name" value="' + esc(f.name) + '" autocomplete="off"></div>' +
+        '<div class="field"><label for="a-email">Work email</label><input class="input" id="a-email" type="email" value="' + esc(f.email) + '" autocomplete="off"></div>' +
+        '<div class="btn-row"><button class="btn" type="button" data-act="signup" data-arg="email">Continue with email</button><button class="btn ghost" type="button" data-act="signup" data-arg="google">Continue with Google</button></div>';
+    } else if (s === 1) {
+      var items = ['Connect your calendar', 'Pick a theme', 'Import tasks from a CSV'];
+      h = '<h4>Welcome, ' + esc(f.name.split(' ')[0] || 'there') + '</h4><p class="hint">Each item fires onboarding_step_completed.</p><ul class="checks">' +
+        items.map(function (t, i) { return '<li><label class="check" for="c' + i + '"><input type="checkbox" id="c' + i + '" data-check="' + i + '"' + (state.checks[i] ? ' checked disabled' : '') + '><span>' + t + '</span></label></li>'; }).join('') +
+        '</ul><div class="btn-row"><button class="btn" type="button" data-act="next">Continue</button></div>';
+    } else if (s === 2) {
+      h = '<h4>Create your first project</h4><p class="hint">Fires project_created.</p><div class="grid2">' +
+        '<div class="field"><label for="a-proj">Project name</label><input class="input" id="a-proj" value="' + esc(f.project) + '" autocomplete="off"></div>' +
+        '<div class="field"><label for="a-tpl">Template</label><select class="select" id="a-tpl">' +
+        ['blank', 'sprint', 'roadmap'].map(function (t) { return '<option value="' + t + '"' + (t === f.template ? ' selected' : '') + '>' + t.charAt(0).toUpperCase() + t.slice(1) + '</option>'; }).join('') +
+        '</select></div></div><div class="btn-row"><button class="btn" type="button" data-act="create">Create project</button></div>';
+    } else if (s === 3) {
+      h = '<h4>Invite a teammate</h4><p class="hint">Fires teammate_invited. Teams that invite early retain better.</p><div class="grid2">' +
+        '<div class="field"><label for="a-inv">Teammate email</label><input class="input" id="a-inv" type="email" value="' + esc(f.invite) + '" autocomplete="off"></div>' +
+        '<div class="field"><label for="a-role">Role</label><select class="select" id="a-role"><option value="member"' + (f.role === 'member' ? ' selected' : '') + '>Member</option><option value="admin"' + (f.role === 'admin' ? ' selected' : '') + '>Admin</option></select></div></div>' +
+        '<div class="btn-row"><button class="btn" type="button" data-act="invite">Send invite</button><button class="btn ghost" type="button" data-act="skip">Skip for now</button></div>';
+    } else if (s === 4) {
+      h = '<h4>Upgrade to Pro</h4><p class="hint">Fires upgrade_viewed on arrival and plan_upgraded on confirm. No payment is taken.</p>' +
+        '<fieldset style="border:0;padding:0;margin:0"><legend class="sr-only">Billing period</legend><div class="plans">' +
+        '<label class="plan" for="p-m"><input type="radio" name="period" id="p-m" value="monthly"' + (f.period === 'monthly' ? ' checked' : '') + '><b>$12</b><span>per seat · monthly</span></label>' +
+        '<label class="plan" for="p-a"><input type="radio" name="period" id="p-a" value="annual"' + (f.period === 'annual' ? ' checked' : '') + '><b>$10</b><span>per seat · billed annually</span></label>' +
+        '</div></fieldset><div class="btn-row"><button class="btn" type="button" data-act="upgrade">Upgrade (demo)</button><button class="btn ghost" type="button" data-act="later">Maybe later</button></div>';
+    } else {
+      h = '<div class="done-card"><h4>You reached the end of the funnel</h4><p class="hint" style="margin:0">Check the debugger and funnel. Turn on buggy instrumentation and run it again to see validation catch each mistake.</p></div>' +
+        '<div class="btn-row"><button class="btn" type="button" data-act="again">Run again</button></div>';
+    }
+    $('screen').innerHTML = h;
+  }
+
+  /* Debugger stream */
+  var BADGE = { pass: ['ok', 'Pass'], missing: ['warn', 'Missing property'], unknown: ['bad', 'Unknown event'], type: ['bad', 'Wrong type'] };
+  function fmtProps(p) {
+    var parts = Object.keys(p).map(function (k) {
+      var v = p[k], cls = typeof v === 'string' ? 's' : 'n';
+      var shown = typeof v === 'string' ? '"' + esc(v) + '"' : esc(String(v));
+      return '<span class="k">' + esc(k) + '</span>: <span class="' + cls + '">' + shown + '</span>';
+    });
+    return '{ ' + parts.join(', ') + ' }';
+  }
+  function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+  function ts(d) { return pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2) + '.' + pad(d.getMilliseconds(), 3); }
+  function renderStream() {
+    var f = $('stream-filter').value;
+    var list = state.events.slice().reverse().filter(function (e) {
+      return f === 'all' || (f === 'pass' ? e.result.status === 'pass' : e.result.status !== 'pass');
+    });
+    $('stream').innerHTML = list.length ? list.map(function (e) {
+      var b = BADGE[e.result.status];
+      var iss = e.result.issues.filter(function (x) { return e.result.status !== 'pass' || x.indexOf('Unplanned') === 0; });
+      return '<li class="ev v-' + e.result.status + (e.id > state.seenUpTo && !reduce ? ' fresh' : '') + '">' +
+        '<div class="ev-top"><span class="ev-ts">' + ts(e.ts) + '</span><span class="ev-name">' + esc(e.event) + '</span><span class="pill ' + b[0] + '">' + b[1] + '</span></div>' +
+        '<div class="ev-props">' + fmtProps(e.props) + '</div>' +
+        (iss.length ? '<div class="ev-issue">' + esc(iss.join(' ')) + '</div>' : '') + '</li>';
+    }).join('') : '<li class="ev-empty">' + (state.events.length ? 'No events match this filter.' : 'No events yet. Click through the demo app to start the stream.') + '</li>';
+    state.seenUpTo = seq;
+    var n = state.events.length;
+    $('dbg-count').textContent = n + (n === 1 ? ' event' : ' events');
+  }
+
+  function renderInsights() {
+    var ev = state.events, n = ev.length;
+    var pass = ev.filter(function (e) { return e.result.status === 'pass'; }).length;
+    var issues = n - pass;
+    var cov = computeCoverage(ev, PLAN);
+    $('k-events').textContent = n;
+    $('k-events-sub').textContent = n ? 'last: ' + ev[n - 1].event : 'from the demo app';
+    $('k-valid').textContent = n ? Math.round(pass / n * 100) + '%' : 'n/a';
+    $('kpi-valid').className = 'kpi ' + (issues ? 'k-warn' : 'k-ok');
+    $('k-valid-sub').textContent = pass + ' of ' + n + ' passed';
+    $('k-cov').textContent = Math.round(cov.pct * 100) + '%';
+    $('k-cov-sub').textContent = cov.hit + ' of ' + cov.total + ' live events';
+    $('k-issues').textContent = issues;
+    $('kpi-issues').className = 'kpi ' + (issues ? 'k-bad' : 'k-ok');
+    $('k-issues-sub').textContent = issues ? 'blocked from dashboards' : 'all events match the plan';
+
+    var C = 289.03;
+    $('ring-fg').setAttribute('stroke-dashoffset', String(C * (1 - cov.pct)));
+    $('ring-val').textContent = Math.round(cov.pct * 100) + '%';
+    $('ring-t').textContent = 'Coverage ' + Math.round(cov.pct * 100) + ' percent';
+    $('cov-pill').textContent = cov.hit + ' of ' + cov.total;
+    $('cov-list').innerHTML = cov.rows.map(function (r) {
+      return '<li class="' + (r.ok ? 'hit' : r.bad ? 'bad' : '') + '"><span class="dot" aria-hidden="true"></span>' + r.name +
+        '<span class="sr-only">' + (r.ok ? ' covered' : r.bad ? ' seen with errors' : ' not seen') + '</span></li>';
+    }).join('');
+
+    var fn = computeFunnel(ev, FUNNEL);
+    var top = fn[0].count;
+    $('funnel').innerHTML = fn.map(function (r, i) {
+      var w = (r.count / top * 100).toFixed(2), lw = (r.lost / top * 100).toFixed(2);
+      var you = r.you === 'in' ? '<span class="f-you on">you</span>' : r.you === 'lost' ? '<span class="f-you lost">you: rejected</span>' : '';
+      return '<div class="f-row"><div class="f-lab"><code>' + r.label + '</code><span class="num">' + r.count.toLocaleString('en-US') + ' · ' + Math.round(r.count / top * 100) + '%</span></div>' +
+        '<div class="f-track" role="img" aria-label="' + r.label + ': ' + r.count + ' users, ' + Math.round(r.count / top * 100) + ' percent of step 1' + (r.you === 'lost' ? ', your session event rejected by validation' : '') + '">' +
+        '<div class="f-bar" style="width:' + w + '%"></div>' + (r.lost ? '<div class="f-lost" style="width:max(' + lw + '%,6px)"></div>' : '') + you + '</div>' +
+        (i ? '<span class="f-conv">' + Math.round(r.conv * 100) + '% of previous step (cohort)</span>' : '') + '</div>';
+    }).join('');
+    var lost = fn.filter(function (r) { return r.you === 'lost'; }).length;
+    $('funnel-note').textContent = 'Bars are drawn to scale against step 1. Sample cohort: 1,240 fictional signups, last 7 days, plus you.' +
+      (lost ? ' ' + lost + ' of your steps were rejected by validation, so the funnel shows a drop that is really a data bug.' : '');
+
+    renderPlan();
+  }
+
+  function renderPlan() {
+    var q = $('plan-q').value.trim().toLowerCase(), st = $('plan-status').value;
+    var rows = PLAN.filter(function (p) {
+      if (st && p.status !== st) return false;
+      if (!q) return true;
+      return p.name.indexOf(q) >= 0 || Object.keys(p.props).some(function (k) { return k.indexOf(q) >= 0; }) || p.desc.toLowerCase().indexOf(q) >= 0;
+    });
+    $('plan-count').textContent = PLAN.length;
+    var SP = { 'Live': 'ok', 'In review': 'info', 'Planned': '' };
+    $('plan-body').innerHTML = rows.length ? rows.map(function (p) {
+      var seen = state.events.filter(function (e) { return e.event === p.name; });
+      var ok = seen.filter(function (e) { return e.result.status === 'pass'; }).length;
+      return '<tr data-ev="' + p.name + '"><td><code>' + p.name + '</code><div class="muted" style="font-weight:400;font-size:0.8rem">' + esc(p.desc) + '</div></td>' +
+        '<td><div class="props">' + Object.keys(p.props).map(function (k) {
+          var d = p.props[k];
+          return '<span class="prop' + (d.req ? ' req' : '') + '"><b>' + k + '</b> ' + d.type + (d.enumv ? ' (' + d.enumv.join('|') + ')' : '') + '</span>';
+        }).join('') + '</div></td><td>' + esc(p.owner) + '</td><td><span class="pill ' + SP[p.status] + '">' + p.status + '</span></td>' +
+        '<td><span class="seen">' + (seen.length ? ok + '/' + seen.length + ' valid' : 'not seen') + '</span></td></tr>';
+    }).join('') : '<tr><td colspan="5">No events match.</td></tr>';
+  }
+
+  function renderAll() { renderApp(); renderStream(); renderInsights(); }
+
+  /* Events */
+  $('screen').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var a = b.getAttribute('data-act');
+    readForm();
+    if (a === 'signup') ACTIONS.signup(b.getAttribute('data-arg'));
+    else if (a === 'next') go(2);
+    else if (a === 'create') ACTIONS.create();
+    else if (a === 'invite') ACTIONS.invite();
+    else if (a === 'skip') go(4);
+    else if (a === 'upgrade') ACTIONS.upgrade();
+    else if (a === 'later') go(5);
+    else if (a === 'again') { state.checks = [false, false, false]; go(0); }
+    renderAll();
+    var first = $('screen').querySelector('input:not([disabled]), select, button');
+    if (first && a !== 'again') first.focus({ preventScroll: true });
+  });
+  $('screen').addEventListener('change', function (e) {
+    var c = e.target.getAttribute && e.target.getAttribute('data-check');
+    if (c !== null && c !== undefined && e.target.checked) { ACTIONS.check(+c); renderStream(); renderInsights(); e.target.disabled = true; return; }
+    readForm();
+  });
+  function readForm() {
+    var f = state.form, g = function (id) { var el = $(id); return el ? el.value : null; };
+    f.name = g('a-name') || f.name; f.email = g('a-email') || f.email; f.project = g('a-proj') || f.project;
+    f.template = g('a-tpl') || f.template; f.invite = g('a-inv') || f.invite; f.role = g('a-role') || f.role;
+    var r = document.querySelector('input[name="period"]:checked'); if (r) f.period = r.value;
+  }
+  $('bug-toggle').addEventListener('change', function () { $('bugbar').classList.toggle('on', this.checked); });
+  $('stream-filter').addEventListener('change', renderStream);
+  $('clear').addEventListener('click', function () { state.events = []; renderStream(); renderInsights(); });
+  $('reset').addEventListener('click', function () {
+    var bug = buggy(); state = fresh(); $('bug-toggle').checked = bug;
+    go(0); renderAll();
+  });
+  $('plan-q').addEventListener('input', renderPlan);
+  $('plan-status').addEventListener('change', renderPlan);
+
+  /* Teardown bars (to scale, per series max) */
+  var TD = [
+    { site: 'notion.com', hosts: 34, track: 75 }, { site: 'flipkart.com', hosts: 2, track: 12 },
+    { site: 'stripe.com', hosts: 2, track: 8 }, { site: 'linear.app', hosts: 1, track: 3 },
+    { site: 'vercel.com', hosts: 3, track: 2 }, { site: 'duolingo.com', hosts: 8, track: 1 }
+  ];
+  var mh = Math.max.apply(null, TD.map(function (r) { return r.hosts; })), mt = Math.max.apply(null, TD.map(function (r) { return r.track; }));
+  $('td-bars').innerHTML = TD.map(function (r) {
+    return '<div class="bar-row" aria-hidden="true"><span class="site">' + r.site + '</span><div class="bar-pair">' +
+      '<div class="hb"><span class="trk2"><i class="a" style="width:' + (r.hosts / mh * 100).toFixed(1) + '%"></i></span><em>' + r.hosts + '</em></div>' +
+      '<div class="hb"><span class="trk2"><i class="t" style="width:' + (r.track / mt * 100).toFixed(1) + '%"></i></span><em>' + r.track + '</em></div></div></div>';
+  }).join('');
+
+  /* Seed a realistic in-progress session: signed up, 2 of 3 onboarding steps done */
+  go(0);
+  ACTIONS.signup('email');
+  ACTIONS.check(0);
+  ACTIONS.check(1);
+  state.seenUpTo = seq;
+  renderAll();
+
+  /* Tabs */
+  var tabs = [$('tab-prototype'), $('tab-teardown'), $('tab-spec')];
+  function selectTab(name, updateHash) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('aria-controls') === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (updateHash && history.replaceState) history.replaceState(null, '', '#' + name);
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(t.getAttribute('aria-controls'), true); });
+    t.addEventListener('keydown', function (e) {
+      var k = e.key;
+      if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
+      e.preventDefault();
+      var n = k === 'Home' ? tabs[0] : k === 'End' ? tabs[tabs.length - 1] : tabs[(i + (k === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      selectTab(n.getAttribute('aria-controls'), true); n.focus();
+    });
+  });
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'spec' || h === 'prototype' || h === 'teardown') selectTab(h, false);
+    else if (h.indexOf('s-') === 0) selectTab('spec', false);
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+
+if (typeof module !== 'undefined') module.exports = { PLAN: PLAN, FUNNEL: FUNNEL, validate: validate, computeFunnel: computeFunnel, computeCoverage: computeCoverage };
+</script>
+</body>
+</html>

@@ -1,0 +1,1293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Checkout Lab · Aayush Mahapatra</title>
+<meta name="description" content="Checkout Lab: Company Stack layer 1 of 5, Payments. An REA teardown of Stripe and Razorpay checkout, a working subscription checkout prototype, a payments health dashboard and a failed-payment recovery simulator, by Aayush Mahapatra.">
+<meta name="theme-color" content="#07121A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../../assets/base.css">
+<script src="../../assets/theme.js"></script>
+<style>
+/* Page-specific styles for Checkout Lab. Shared tokens only. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tnum { font-variant-numeric: tabular-nums; }
+.tbl-wrap, .chart, .card-s, .win { position: relative; }
+@media (max-width: 440px) { .brand .brand-name { display: none; } }
+[role="tabpanel"] { margin-top: 1.5rem; }
+[role="tabpanel"][hidden] { display: none; }
+.tab:focus-visible { outline-offset: 1px; }
+:root { --c-card: var(--accent); --c-upi: var(--warm); --c-wallet: color-mix(in srgb, var(--ink) 45%, var(--panel)); }
+
+/* Window frame */
+.win { background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+.win-bar { display: flex; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel-2); min-width: 0; flex-wrap: wrap; }
+.win-bar > i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.win-bar .path { margin-left: 0.4rem; font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.win-body { padding: clamp(0.9rem, 2.4vw, 1.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; min-width: 0; }
+
+.jump { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+.jump a { text-decoration: none; font-size: 0.85rem; padding: 0.4rem 0.75rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+.jump a:hover { color: var(--ink); border-color: var(--accent); }
+.jump a.hot { color: var(--ink); border-color: color-mix(in srgb, var(--warm) 55%, var(--line)); }
+
+.block { margin-top: 2.25rem; scroll-margin-top: 5rem; }
+.block-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.9rem; }
+.block-head h2 { margin: 0; font-size: clamp(1.35rem, 2.6vw, 1.75rem); letter-spacing: -0.02em; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.block-head p { margin: 0.25rem 0 0; color: var(--muted); max-width: 44rem; font-size: 0.95rem; }
+.num { font-family: var(--f-mono); font-size: 0.78rem; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 7px; padding: 0.05rem 0.4rem; }
+.pill.special { color: var(--warm); border-color: color-mix(in srgb, var(--warm) 55%, transparent); background: color-mix(in srgb, var(--warm) 14%, transparent); font-weight: 500; }
+
+/* Checkout */
+.steps { display: flex; gap: 0.4rem; flex-wrap: wrap; list-style: none; padding: 0; margin: 0; }
+.steps li { font-size: 0.78rem; font-family: var(--f-mono); padding: 0.25rem 0.6rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.steps li[aria-current="step"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.steps li.done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.co-grid { display: grid; gap: 1.1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .co-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } }
+.card-s { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); padding: 1rem; min-width: 0; }
+.card-s h3 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+.billing-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 0.2rem; background: var(--panel); margin-bottom: 0.8rem; }
+.billing-toggle button { border: 0; background: transparent; padding: 0.35rem 0.7rem; border-radius: 8px; cursor: pointer; font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+.billing-toggle button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.plans { display: grid; gap: 0.6rem; }
+.plan { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding: 0.8rem 0.9rem; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+.plan:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.plan:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan input { accent-color: var(--accent); width: 1rem; height: 1rem; margin: 0; }
+.plan b { display: block; font-size: 0.95rem; }
+.plan small { color: var(--muted); font-size: 0.8rem; }
+.plan .price { font-family: var(--f-display); font-weight: 700; font-size: 1.1rem; text-align: right; white-space: nowrap; }
+.plan .price small { display: block; font-family: var(--f-body); font-weight: 400; }
+.summary { margin-top: 0.9rem; display: grid; gap: 0.35rem; font-size: 0.9rem; }
+.summary div { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); }
+.summary div.total { color: var(--ink); font-weight: 600; border-top: 1px solid var(--line); padding-top: 0.5rem; margin-top: 0.25rem; }
+.mtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; margin-bottom: 0.9rem; }
+.mtab { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 0.55rem 0.4rem; cursor: pointer; font-weight: 600; font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.mtab svg { width: 16px; height: 16px; flex: none; }
+.mtab[aria-selected="true"] { color: var(--ink); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.form-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.form-grid .full { grid-column: 1 / -1; }
+.field .hint { font-size: 0.75rem; color: var(--muted); }
+.field .err { font-size: 0.78rem; color: var(--bad); min-height: 0; }
+.input[aria-invalid="true"] { border-color: var(--bad); }
+.secure { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.78rem; color: var(--muted); margin: 0.8rem 0; }
+.secure svg { width: 15px; height: 15px; flex: none; margin-top: 0.15rem; color: var(--ok); }
+.pay-btn { width: 100%; padding: 0.85rem 1rem; font-size: 0.95rem; }
+.testcards { margin-top: 0.9rem; border-top: 1px dashed var(--line); padding-top: 0.8rem; }
+.testcards p { margin: 0 0 0.5rem; font-size: 0.78rem; color: var(--muted); }
+.tc-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.tc { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 0.3rem 0.55rem; font-size: 0.75rem; cursor: pointer; color: var(--muted); font-family: var(--f-mono); }
+.tc:hover { color: var(--ink); border-color: var(--accent); }
+.wallets { display: grid; gap: 0.45rem; border: 0; padding: 0; margin: 0; }
+.wallets legend { font-size: 0.82rem; font-weight: 600; margin-bottom: 0.4rem; padding: 0; }
+.wopt { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 0.9rem; }
+.wopt:has(input:checked) { border-color: var(--accent); }
+.wopt input { accent-color: var(--accent); margin: 0; }
+.check { display: flex; gap: 0.55rem; align-items: flex-start; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+.check input { accent-color: var(--accent); margin: 0.2rem 0 0; flex: none; }
+.result { display: grid; gap: 0.9rem; justify-items: start; }
+.result .badge { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; }
+.result .badge svg { width: 24px; height: 24px; }
+.result.ok .badge { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.result.fail .badge { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.result h3 { margin: 0; font-size: 1.3rem; }
+.result p { margin: 0; color: var(--muted); }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3rem 1rem; font-size: 0.85rem; width: 100%; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--f-mono); overflow-wrap: anywhere; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.modal-scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 80; padding: 16px; }
+.modal-scrim[hidden] { display: none; }
+.modal { width: min(24rem, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem; box-shadow: var(--shadow); display: grid; gap: 0.8rem; }
+.modal h3 { margin: 0; font-size: 1.1rem; }
+.modal p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.bank-chip { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); }
+
+/* KPIs */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+@media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi { min-width: 0; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); display: grid; gap: 0.15rem; position: relative; overflow: hidden; }
+.kpi::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--kc, var(--line)); }
+.kpi .k-label { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.kpi .k-val { font-family: var(--f-display); font-size: clamp(1.35rem, 2.6vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi .k-sub { font-size: 0.75rem; color: var(--muted); }
+
+/* Charts */
+.charts { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .charts.two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
+.chart { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); padding: 1rem; min-width: 0; }
+.chart h3 { margin: 0; font-size: 0.98rem; }
+.chart .sub { margin: 0.15rem 0 0.8rem; font-size: 0.78rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.7rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.hbars { display: grid; gap: 0.55rem; }
+.hrow { display: grid; grid-template-columns: minmax(6.5rem, 9.5rem) minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; font-size: 0.82rem; }
+.hrow .lab { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hrow .val { font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); text-align: right; min-width: 3.2rem; }
+.track { height: 14px; display: flex; gap: 2px; min-width: 0; }
+.seg { height: 100%; border-radius: 0; min-width: 0; }
+.track .seg:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.track .seg:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.seg.hit { cursor: default; }
+.axis { display: grid; grid-template-columns: minmax(6.5rem, 9.5rem) minmax(0, 1fr) auto; gap: 0.6rem; font-family: var(--f-mono); font-size: 0.68rem; color: var(--muted); margin-top: 0.35rem; }
+.axis .ticks span { white-space: nowrap; }
+.axis .ticks { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 0.25rem; }
+.axis .pad { min-width: 3.2rem; }
+@media (max-width: 560px) {
+  .hrow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.2rem; }
+  .hrow .lab { grid-column: 1 / -1; }
+  .axis { grid-template-columns: minmax(0, 1fr) auto; }
+  .axis > span:first-child { display: none; }
+  .axis .ticks span:nth-child(2), .axis .ticks span:nth-child(4) { visibility: hidden; }
+}
+.tip { position: fixed; z-index: 90; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.6rem; font-size: 0.78rem; box-shadow: var(--shadow); max-width: 16rem; }
+.tip[hidden] { display: none; }
+.line-wrap { position: relative; }
+.line-wrap svg { width: 100%; height: auto; display: block; overflow: visible; }
+.session-strip { font-size: 0.82rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+
+/* Simulator */
+.sim-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 980px) { .sim-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); } }
+.ctl-group { display: grid; gap: 0.55rem; }
+.ctl-group + .ctl-group { margin-top: 1rem; }
+.ctl-title { font-family: var(--f-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.days { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.day { position: relative; }
+.day input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.day label { display: inline-block; padding: 0.35rem 0.6rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 0.8rem; font-family: var(--f-mono); cursor: pointer; color: var(--muted); }
+.day input:checked + label { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.day input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; }
+.switch input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; flex: none; cursor: pointer; margin: 0.1rem 0 0; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); transition: transform .15s; }
+.switch input:checked { background: var(--ok); }
+.switch input:checked::after { transform: translateX(14px); background: var(--panel); }
+.switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch b { display: block; font-size: 0.88rem; }
+.switch small { color: var(--muted); font-size: 0.78rem; }
+.timeline { position: relative; height: 46px; margin: 0.4rem 0.9rem 0.2rem; }
+.timeline .base { position: absolute; left: 0; right: 0; top: 18px; height: 2px; background: var(--line); }
+.timeline .dot { position: absolute; top: 12px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel-2); }
+.timeline .dot.fail { background: var(--bad); }
+.timeline .dot.upi { background: var(--warm); }
+.timeline .lbl { position: absolute; top: 30px; transform: translateX(-50%); font-family: var(--f-mono); font-size: 0.65rem; color: var(--muted); white-space: nowrap; }
+.assump { min-width: 38rem; }
+.assump td, .assump th { padding: 0.45rem 0.6rem; }
+.assump input { width: 4.6rem; padding: 0.35rem 0.45rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); text-align: right; font-family: var(--f-mono); font-size: 0.82rem; }
+.globals { display: grid; gap: 0.6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0.8rem; }
+@media (min-width: 720px) { .globals { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.globals .field label { font-size: 0.75rem; }
+.flash { animation: flash 1.6s ease; }
+@keyframes flash { 0% { background: color-mix(in srgb, var(--warm) 30%, transparent); } 100% { background: transparent; } }
+.callout.warnish { border-color: color-mix(in srgb, var(--warm) 40%, var(--line)); background: color-mix(in srgb, var(--warm) 8%, var(--panel)); }
+details.howto { font-size: 0.85rem; color: var(--muted); }
+details.howto summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+details.howto ol { margin: 0.5rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
+
+/* Teardown */
+.cap-grid { display: grid; gap: 0.65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.cap { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 0.8rem 0.9rem; display: grid; gap: 0.3rem; min-width: 0; }
+.cap .id { font-family: var(--f-mono); font-size: 0.7rem; color: var(--accent); }
+.cap b { font-size: 0.9rem; overflow-wrap: anywhere; }
+.cap span { font-size: 0.78rem; color: var(--muted); }
+.diagram-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+.diagram-scroll svg { display: block; min-width: 680px; width: 100%; height: auto; }
+.dg-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.dg-box.vendor { stroke: var(--accent); }
+.dg-box.fraud { stroke: var(--warm); stroke-dasharray: 5 4; }
+.dg-box.yours { stroke: var(--muted); }
+.dg-t { fill: var(--ink); font-family: var(--f-body); font-size: 13px; font-weight: 600; }
+.dg-s { fill: var(--muted); font-family: var(--f-mono); font-size: 10.5px; }
+.dg-h { fill: var(--accent); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.08em; }
+.dg-a { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.dg-a.dash { stroke-dasharray: 4 4; }
+.dg-arrow { fill: var(--muted); }
+.takeaways { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); counter-reset: tk; }
+.tk { border: 1px solid var(--line); border-radius: 12px; padding: 0.9rem 1rem; background: var(--panel); }
+.tk h3 { margin: 0 0 0.35rem; font-size: 0.98rem; }
+.tk h3::before { counter-increment: tk; content: counter(tk, decimal-leading-zero) "  "; font-family: var(--f-mono); color: var(--accent); font-size: 0.8rem; }
+.tk p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.tk .src { display: block; margin-top: 0.45rem; font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); }
+.note-line { font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); margin-top: 0.8rem; }
+.tbl.cmp { min-width: 40rem; }
+.tbl.cmp td:first-child { width: 11rem; }
+.spec-body h3 { font-size: 1.05rem; margin: 1rem 0 0.4rem; }
+</style>
+</head>
+<body>
+
+<nav class="pnav" aria-label="Page">
+  <div class="wrap">
+    <a class="back" href="../../index.html#stack">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Back to portfolio
+    </a>
+    <div class="nav-right">
+      <a class="brand" href="../../index.html" aria-label="Aayush Mahapatra, home"><span class="mark" aria-hidden="true">AM</span><span class="brand-name">Aayush Mahapatra</span></a>
+      <button class="icon-btn" id="theme" type="button"></button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <header class="phero">
+    <div class="wrap">
+      <span class="concept">Company Stack · Layer 1 of 5 · Payments</span>
+      <h1>Checkout Lab</h1>
+      <p class="lede">How Stripe and Razorpay actually run a checkout, taken apart with REA, and a working subscription checkout with the piece most teams forget: getting failed renewals back.</p>
+      <div class="facts-row">
+        <span><b>Layer:</b> Payments</span>
+        <span><b>Vendors studied:</b> Stripe, Razorpay, PayPal (partial)</span>
+        <span><b>Built with:</b> HTML/CSS/JS</span>
+        <span><b>REA teardown:</b> 2026-10-25</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Project views">
+        <button class="tab" type="button" role="tab" id="tab-prototype" aria-controls="prototype" aria-selected="true">Prototype</button>
+        <button class="tab" type="button" role="tab" id="tab-teardown" aria-controls="teardown" aria-selected="false" tabindex="-1">REA teardown</button>
+        <button class="tab" type="button" role="tab" id="tab-spec" aria-controls="spec" aria-selected="false" tabindex="-1">PM spec</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- ================= PROTOTYPE ================= -->
+    <section id="prototype" role="tabpanel" aria-labelledby="tab-prototype" tabindex="0">
+      <div class="jump" aria-label="Jump to">
+        <a href="#b-checkout"><span class="num">1</span> Checkout</a>
+        <a href="#b-health"><span class="num">2</span> Payments health</a>
+        <a href="#b-dunning" class="hot"><span class="num">3</span> Recovery simulator <span class="pill special">Special feature</span></a>
+        <span class="sample-note">Sample data · prototype · no live vendor calls</span>
+      </div>
+
+      <!-- 1. Checkout -->
+      <div class="block" id="b-checkout" style="margin-top:0">
+        <div class="block-head">
+          <div>
+            <h2><span class="num">1</span> Subscription checkout</h2>
+            <p>Inkwell is a fictional team docs SaaS. Pick a plan, pay by card, UPI or wallet, and see how each failure reason is handled. Test inputs stay in this page: card and UPI fields have no name, the form has no action, and nothing is sent anywhere.</p>
+          </div>
+        </div>
+        <div class="win">
+          <div class="win-bar"><i></i><i></i><i></i><span class="path">inkwell.app / billing / checkout</span><span class="sample-note">Sample data · prototype · no live vendor calls</span></div>
+          <div class="win-body">
+            <ol class="steps" id="steps" aria-label="Checkout progress">
+              <li id="st-plan" aria-current="step">1 Plan</li>
+              <li id="st-pay">2 Pay</li>
+              <li id="st-result">3 Result</li>
+            </ol>
+
+            <div class="co-grid" id="co-main">
+              <!-- Plan picker -->
+              <div class="card-s">
+                <h3>Choose a plan</h3>
+                <div class="billing-toggle" role="group" aria-label="Billing period">
+                  <button type="button" id="bp-month" aria-pressed="true">Monthly</button>
+                  <button type="button" id="bp-year" aria-pressed="false">Yearly, 2 months free</button>
+                </div>
+                <div class="plans" role="radiogroup" aria-label="Plans" id="plans"></div>
+                <div class="summary" id="summary" aria-live="polite"></div>
+              </div>
+
+              <!-- Payment form -->
+              <div class="card-s" id="pay-panel">
+                <h3>Payment method</h3>
+                <div class="mtabs" role="tablist" aria-label="Payment method">
+                  <button type="button" class="mtab" role="tab" id="mt-card" aria-controls="mp-card" aria-selected="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/></svg>Card</button>
+                  <button type="button" class="mtab" role="tab" id="mt-upi" aria-controls="mp-upi" aria-selected="false" tabindex="-1">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 8-5 8M13 4l5 8-5 8"/></svg>UPI</button>
+                  <button type="button" class="mtab" role="tab" id="mt-wallet" aria-controls="mp-wallet" aria-selected="false" tabindex="-1">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 0l13-3v3"/><circle cx="16.5" cy="13.5" r="1.3"/></svg>Wallet</button>
+                </div>
+                <form id="pay-form" novalidate autocomplete="off">
+                  <div id="mp-card" role="tabpanel" aria-labelledby="mt-card">
+                    <div class="form-grid">
+                      <div class="field full">
+                        <label for="cc-num">Card number</label>
+                        <input class="input tnum" id="cc-num" inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242" aria-describedby="cc-num-err" maxlength="23">
+                        <span class="err" id="cc-num-err" aria-live="polite"></span>
+                      </div>
+                      <div class="field">
+                        <label for="cc-exp">Expiry (MM/YY)</label>
+                        <input class="input tnum" id="cc-exp" inputmode="numeric" autocomplete="off" placeholder="12/29" maxlength="5" aria-describedby="cc-exp-err">
+                        <span class="err" id="cc-exp-err" aria-live="polite"></span>
+                      </div>
+                      <div class="field">
+                        <label for="cc-cvc">CVC</label>
+                        <input class="input tnum" id="cc-cvc" inputmode="numeric" autocomplete="off" placeholder="123" maxlength="4" aria-describedby="cc-cvc-err">
+                        <span class="err" id="cc-cvc-err" aria-live="polite"></span>
+                      </div>
+                      <div class="field full">
+                        <label for="cc-name">Name on card</label>
+                        <input class="input" id="cc-name" autocomplete="off" placeholder="Test Customer">
+                      </div>
+                    </div>
+                    <div class="testcards">
+                      <p>Test cards (fake numbers in the style of vendor test cards). Click to fill:</p>
+                      <div class="tc-list" id="tc-list"></div>
+                    </div>
+                  </div>
+                  <div id="mp-upi" role="tabpanel" aria-labelledby="mt-upi" hidden>
+                    <div class="field">
+                      <label for="upi-id">UPI ID</label>
+                      <input class="input" id="upi-id" autocomplete="off" placeholder="success@upi" aria-describedby="upi-hint upi-err">
+                      <span class="hint" id="upi-hint">Try success@upi, lowbalance@upi, declined@upi or timeout@upi.</span>
+                      <span class="err" id="upi-err" aria-live="polite"></span>
+                    </div>
+                    <label class="check" for="upi-autopay" style="margin-top:0.7rem"><input type="checkbox" id="upi-autopay" checked> Set up a recurring mandate (UPI Autopay style) so renewals do not need a fresh approval. Simulated only.</label>
+                  </div>
+                  <div id="mp-wallet" role="tabpanel" aria-labelledby="mt-wallet" hidden>
+                    <fieldset class="wallets">
+                      <legend>Choose a wallet (simulated)</legend>
+                      <label class="wopt" for="w-a"><input type="radio" name="wallet" id="w-a" value="Wallet A" checked> Wallet A</label>
+                      <label class="wopt" for="w-b"><input type="radio" name="wallet" id="w-b" value="Wallet B"> Wallet B</label>
+                      <label class="wopt" for="w-c"><input type="radio" name="wallet" id="w-c" value="Wallet C"> Wallet C</label>
+                    </fieldset>
+                    <label class="check" for="w-low" style="margin-top:0.7rem"><input type="checkbox" id="w-low"> Simulate a low wallet balance</label>
+                  </div>
+                  <div class="secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>In production these fields would live inside the vendor's iframe, so card data never touches Inkwell's servers. Here they are plain inputs that never leave the page.</span></div>
+                  <button class="btn pay-btn" type="submit" id="pay-btn">Pay</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="card-s" id="co-result" hidden tabindex="-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Health -->
+      <div class="block" id="b-health">
+        <div class="block-head">
+          <div>
+            <h2><span class="num">2</span> Payments health</h2>
+            <p>Thirty days of renewal attempts for Inkwell. Every figure is sample data, built to show what a payments PM watches each morning.</p>
+          </div>
+        </div>
+        <div class="win">
+          <div class="win-bar"><i></i><i></i><i></i><span class="path">inkwell.app / admin / payments-health · last 30 days</span><span class="sample-note">Sample data · prototype · no live vendor calls</span></div>
+          <div class="win-body">
+            <div class="kpis" id="h-kpis"></div>
+            <div class="charts two">
+              <div class="chart">
+                <h3>Failed renewals by reason</h3>
+                <p class="sub">Count of failed attempts, split by method. Sample data.</p>
+                <div class="legend" id="lg-reason"></div>
+                <div class="hbars" id="ch-reason"></div>
+                <div class="axis" id="ax-reason"></div>
+              </div>
+              <div class="chart">
+                <h3>Failure rate by method</h3>
+                <p class="sub">Failed attempts / attempts. Axis starts at 0%. Sample data.</p>
+                <div class="hbars" id="ch-method"></div>
+                <div class="axis" id="ax-method"></div>
+                <div class="tbl-wrap" style="margin-top:0.9rem">
+                  <table class="tbl" style="min-width:0">
+                    <caption class="sr-only">Attempts and success by payment method, sample data</caption>
+                    <thead><tr><th scope="col">Method</th><th scope="col">Attempts</th><th scope="col">Succeeded</th><th scope="col">Success</th></tr></thead>
+                    <tbody id="tb-method"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="chart">
+              <h3>Daily success rate</h3>
+              <p class="sub">Successful renewals / attempts per day. Y axis 80% to 100%; hover for values. Sample data with one simulated gateway incident on day 19.</p>
+              <div class="line-wrap" id="ch-line"></div>
+            </div>
+            <div class="session-strip" id="session-strip" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Dunning simulator -->
+      <div class="block" id="b-dunning">
+        <div class="block-head">
+          <div>
+            <h2><span class="num">3</span> Failed-payment recovery simulator <span class="pill special">Special feature</span></h2>
+            <p>Pick a retry schedule and switch on reminder emails, a card updater and a "switch to UPI" fallback. The model applies per-reason recovery assumptions to the 1,100 failed renewals above and shows what comes back. Every number here is a sample or an editable assumption, not a measured result.</p>
+          </div>
+        </div>
+        <div class="win">
+          <div class="win-bar"><i></i><i></i><i></i><span class="path">inkwell.app / admin / recovery-policy</span><span class="sample-note">Sample data · assumptions are editable</span></div>
+          <div class="win-body">
+            <div class="sim-grid">
+              <div class="card-s">
+                <div class="ctl-group">
+                  <p class="ctl-title">Retry schedule</p>
+                  <div class="field">
+                    <label for="preset">Preset</label>
+                    <select class="select" id="preset">
+                      <option value="none">No retries</option>
+                      <option value="fast">Fast: day 1, 2, 3</option>
+                      <option value="std" selected>Standard: day 1, 3, 7</option>
+                      <option value="patient">Patient: day 1, 5, 10, 14</option>
+                      <option value="custom">Custom</option>
+                    </select>
+                  </div>
+                  <div class="days" id="days" role="group" aria-label="Retry days after the failed renewal"></div>
+                  <div class="timeline" id="timeline" aria-hidden="true"></div>
+                  <p class="sample-note" id="tl-cap" style="margin:0"></p>
+                </div>
+                <div class="ctl-group">
+                  <p class="ctl-title">Recovery levers</p>
+                  <label class="switch" for="lv-email"><input type="checkbox" id="lv-email" checked><span><b>Reminder email before each retry</b><small>Adds per-reason points to each retry and doubles UPI switch take-up.</small></span></label>
+                  <label class="switch" for="lv-updater"><input type="checkbox" id="lv-updater" checked><span><b>Card updater</b><small>Network service refreshes expired or reissued cards. Card failures only.</small></span></label>
+                  <label class="switch" for="lv-upi"><input type="checkbox" id="lv-upi"><span><b>"Switch to UPI" fallback</b><small>After the last retry, offer a one-tap UPI mandate. Card failures only.</small></span></label>
+                </div>
+              </div>
+              <div class="card-s">
+                <div class="kpis" id="s-kpis" aria-live="polite"></div>
+                <div class="chart" style="margin-top:0.9rem;background:var(--panel)">
+                  <h3>Revenue at risk, before and after the policy</h3>
+                  <p class="sub">Monthly revenue in ₹, one shared scale. Before: no recovery. After: recovered vs still lost. Sample data and assumptions.</p>
+                  <div class="legend"><span><i style="background:var(--bad)"></i>Lost</span><span><i style="background:var(--ok)"></i>Recovered</span></div>
+                  <div class="hbars" id="ch-ba"></div>
+                  <div class="axis" id="ax-ba"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart">
+              <h3>By failure reason</h3>
+              <p class="sub">Bar length = revenue at risk for that reason (shared scale). Green = recovered under this policy. Sample data and assumptions.</p>
+              <div class="legend"><span><i style="background:var(--ok)"></i>Recovered</span><span><i style="background:color-mix(in srgb, var(--bad) 70%, var(--panel))"></i>Still lost</span></div>
+              <div class="hbars" id="ch-sreason"></div>
+              <div class="axis" id="ax-sreason"></div>
+              <div class="tbl-wrap" style="margin-top:1rem">
+                <table class="tbl" id="tb-sim">
+                  <caption class="sr-only">Recovery by failure reason, sample data and assumptions</caption>
+                  <thead><tr><th scope="col">Reason</th><th scope="col">Failed</th><th scope="col">Recovered</th><th scope="col">Rate</th><th scope="col">Recovered ₹ / mo</th><th scope="col">Main lever</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="chart">
+              <h3>Assumptions (edit any cell)</h3>
+              <p class="sub">Illustrative assumptions for the model, not vendor or industry benchmarks. Change them and every number above updates.</p>
+              <div class="tbl-wrap">
+                <table class="tbl assump" id="tb-assump">
+                  <caption class="sr-only">Editable recovery assumptions per failure reason</caption>
+                  <thead><tr><th scope="col">Reason</th><th scope="col">Retry success %</th><th scope="col">Email adds pts</th><th scope="col">Card updater %</th><th scope="col">UPI switch %</th><th scope="col">Needs spacing</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="globals">
+                <div class="field"><label for="g-arpu">Average invoice (₹)</label><input class="input tnum" id="g-arpu" type="number" min="1" step="1"></div>
+                <div class="field"><label for="g-decay">Each later retry keeps (%)</label><input class="input tnum" id="g-decay" type="number" min="0" max="100" step="1"></div>
+                <div class="field"><label for="g-cancel">Cancel during dunning (% / week)</label><input class="input tnum" id="g-cancel" type="number" min="0" max="100" step="0.5"></div>
+                <div class="field"><label for="g-noemail">UPI take-up without email (%)</label><input class="input tnum" id="g-noemail" type="number" min="0" max="100" step="1"></div>
+              </div>
+              <div class="btn-row" style="margin-top:0.9rem"><button class="btn ghost small" type="button" id="reset-assump">Reset assumptions</button></div>
+              <details class="howto" style="margin-top:0.9rem">
+                <summary>How the model works</summary>
+                <ol>
+                  <li>Card updater (card failures only): recovers "Card updater %" of the failed invoices on day 0.</li>
+                  <li>Before each retry, a share of customers cancel: cancel rate × days since the last attempt / 7.</li>
+                  <li>Retry number k succeeds with (retry success % + email points if on) × (keep %)<sup>k</sup>, capped at 95%.</li>
+                  <li>Reasons marked "needs spacing" (balance and bank issues) succeed less when retries are close together: × (0.5 + 0.5 × min(gap days, 7) / 7).</li>
+                  <li>UPI fallback (card failures only): "UPI switch %" of what is left converts, or that × "take-up without email" if emails are off.</li>
+                  <li>Recovered revenue = recovered invoices × average invoice. Net success rate = (11,300 + recovered) / 12,400.</li>
+                </ol>
+              </details>
+            </div>
+            <div class="callout warnish" style="font-size:0.88rem">India note: recurring card and UPI debits run on e-mandates under RBI rules (pre-debit notifications, limits on auto-debits without extra authentication). Retry timing and reminder copy must fit those rules, so check current RBI rules before shipping any schedule.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TEARDOWN ================= -->
+    <section id="teardown" role="tabpanel" aria-labelledby="tab-teardown" tabindex="0" hidden>
+      <div class="block" style="margin-top:0">
+        <div class="block-head"><div><h2>What was captured</h2><p>Five headless browser runs with REA on public demo pages. Only page loads, waits and clicks on public buttons. No card details typed, no logins, no form submissions.</p></div></div>
+        <div class="cap-grid">
+          <div class="cap"><span class="id">C1 · Stripe</span><b>checkout.stripe.dev</b><span>Landing only · 90 requests · 3 hosts · 0 frames</span></div>
+          <div class="cap"><span class="id">C2 · Stripe</span><b>checkout.stripe.dev → "View demo"</b><span>143 requests · 13 hosts · 10 frames attached</span></div>
+          <div class="cap"><span class="id">C3 · Razorpay</span><b>razorpay.com/demo</b><span>Landing only · 317 requests · 37 hosts · 6 frames</span></div>
+          <div class="cap"><span class="id">C4 · Razorpay</span><b>razorpay.com/demo → "Pay with Razorpay"</b><span>599 requests · 59 hosts · 16 frames attached</span></div>
+          <div class="cap"><span class="id">C5 · PayPal</span><b>developer.paypal.com/demo/checkout</b><span>63 requests · 6 hosts · checkout buttons did not load headless</span></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><div><h2>Who gets contacted</h2><p>Unique hosts per capture, split into the payment vendor itself, other payment or fraud services, and everything else (fonts, maps, marketing, analytics, localhost probes).</p></div></div>
+        <div class="charts two">
+          <div class="chart">
+            <h3>Hosts contacted per capture</h3>
+            <p class="sub">Unique hosts, shared scale. Source: REA network events.</p>
+            <div class="legend"><span><i style="background:var(--accent)"></i>Payment vendor</span><span><i style="background:var(--warm)"></i>Other payment or fraud services</span><span><i style="background:var(--c-wallet)"></i>Everything else</span></div>
+            <div class="hbars" id="ch-hosts"></div>
+            <div class="axis" id="ax-hosts"></div>
+          </div>
+          <div class="chart">
+            <h3>Requests after opening checkout</h3>
+            <p class="sub">Requests in the steps after the click, by host. Shared scale. Stripe: 71 requests, 11 hosts. Razorpay: 294 requests, 31 hosts.</p>
+            <div class="legend"><span><i style="background:var(--accent)"></i>Payment vendor</span><span><i style="background:var(--warm)"></i>Other payment or fraud services</span><span><i style="background:var(--c-wallet)"></i>Everything else</span></div>
+            <div class="hbars" id="ch-req"></div>
+            <div class="axis" id="ax-req"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><div><h2>Architecture, as observed</h2><p>Frames and hosts in the order REA saw them. Solid lines are requests or frames observed; dashed boxes are fraud and risk signals that run alongside the payment.</p></div></div>
+        <div class="diagram-scroll" tabindex="0" aria-label="Architecture diagram, scrolls horizontally on small screens">
+          <svg viewBox="0 0 900 380" role="img" aria-labelledby="dg-title dg-desc">
+            <title id="dg-title">Observed checkout architecture for Stripe and Razorpay</title>
+            <desc id="dg-desc">Stripe: the merchant page loads Stripe.js, which renders the full checkout in js.stripe.com iframes that call api.stripe.com, with a fraud frame on m.stripe.network and an address frame on b.stripecdn.com. Razorpay: the merchant server creates an order, checkout.js opens a checkout iframe on api.razorpay.com, with fraud signals from Sardine, Stripe Radar, hCaptcha and localhost port probes.</desc>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-arrow" d="M0 0L10 5L0 10z"/></marker></defs>
+            <text class="dg-h" x="20" y="28">STRIPE · C2</text>
+            <rect class="dg-box yours" x="20" y="44" width="170" height="64" rx="10"/><text class="dg-t" x="34" y="70">Your page</text><text class="dg-s" x="34" y="90">checkout.stripe.dev</text>
+            <rect class="dg-box vendor" x="250" y="44" width="200" height="64" rx="10"/><text class="dg-t" x="264" y="70">Stripe.js + iframes</text><text class="dg-s" x="264" y="90">js.stripe.com · 5 frames</text>
+            <rect class="dg-box vendor" x="510" y="44" width="170" height="64" rx="10"/><text class="dg-t" x="524" y="70">Stripe API</text><text class="dg-s" x="524" y="90">api.stripe.com</text>
+            <rect class="dg-box fraud" x="250" y="128" width="200" height="56" rx="10"/><text class="dg-t" x="264" y="151">Fraud signals frame</text><text class="dg-s" x="264" y="170">m.stripe.network</text>
+            <rect class="dg-box fraud" x="510" y="128" width="170" height="56" rx="10"/><text class="dg-t" x="524" y="151">Address autocomplete</text><text class="dg-s" x="524" y="170">b.stripecdn.com → Maps</text>
+            <path class="dg-a" d="M190 76H248" marker-end="url(#ah)"/><path class="dg-a" d="M450 76H508" marker-end="url(#ah)"/>
+            <path class="dg-a" d="M350 108V126" marker-end="url(#ah)"/><path class="dg-a" d="M450 96C480 120 490 150 508 156" marker-end="url(#ah)"/>
+            <text class="dg-s" x="720" y="70">Card fields: inside</text><text class="dg-s" x="720" y="86">Stripe frames only</text>
+
+            <text class="dg-h" x="20" y="226">RAZORPAY · C4</text>
+            <rect class="dg-box yours" x="20" y="242" width="170" height="64" rx="10"/><text class="dg-t" x="34" y="268">Your page</text><text class="dg-s" x="34" y="288">razorpay.com/demo</text>
+            <rect class="dg-box yours" x="20" y="318" width="170" height="50" rx="10"/><text class="dg-t" x="34" y="340">Your server</text><text class="dg-s" x="34" y="357">creates the order</text>
+            <rect class="dg-box vendor" x="250" y="242" width="200" height="64" rx="10"/><text class="dg-t" x="264" y="268">checkout.js + iframe</text><text class="dg-s" x="264" y="288">api.razorpay.com</text>
+            <rect class="dg-box vendor" x="510" y="242" width="170" height="64" rx="10"/><text class="dg-t" x="524" y="268">Checkout assets</text><text class="dg-s" x="524" y="288">checkout-static-next</text>
+            <rect class="dg-box fraud" x="250" y="318" width="430" height="50" rx="10"/><text class="dg-t" x="264" y="340">Risk layer (initiator not proven)</text><text class="dg-s" x="264" y="357">Sardine · Stripe Radar · hCaptcha · 90 localhost probes</text>
+            <path class="dg-a" d="M105 306V316" marker-end="url(#ah)"/>
+            <path class="dg-a" d="M190 274H248" marker-end="url(#ah)"/><path class="dg-a" d="M450 274H508" marker-end="url(#ah)"/>
+            <path class="dg-a dash" d="M350 306V316" marker-end="url(#ah)"/>
+            <text class="dg-s" x="720" y="268">Checkout iframe is</text><text class="dg-s" x="720" y="284">pre-loaded before Pay</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><div><h2>Side by side</h2></div></div>
+        <div class="tbl-wrap">
+          <table class="tbl cmp">
+            <caption class="sr-only">Vendor comparison from REA captures</caption>
+            <thead><tr><th scope="col">Aspect</th><th scope="col">Stripe (C1, C2)</th><th scope="col">Razorpay (C3, C4)</th><th scope="col">PayPal (C5)</th></tr></thead>
+            <tbody>
+              <tr><td>Where card fields live</td><td>Inside js.stripe.com iframes; host page sees only iframe nodes</td><td>Inside the api.razorpay.com checkout iframe</td><td>Not observed</td></tr>
+              <tr><td>When vendor JS loads</td><td>Only after the demo opens (0 Stripe hosts on landing)</td><td>On page load; checkout iframe attached before any click</td><td>SDK did not load in 12 s headless</td></tr>
+              <tr><td>Vendor frames</td><td>7 (5 js.stripe.com, m.stripe.network, b.stripecdn.com)</td><td>api.razorpay.com checkout plus Sardine, Stripe and hCaptcha frames after click</td><td>0</td></tr>
+              <tr><td>Hosts, whole session</td><td>13 (10 Stripe, 3 other)</td><td>59 (9 Razorpay, 15 payment or fraud, 35 other)</td><td>6 (3 PayPal)</td></tr>
+              <tr><td>Fraud and risk signals</td><td>m.stripe.network frame, errors.stripe.com</td><td>Sardine collector, Stripe Radar session, invisible hCaptcha, 90 requests to 3 localhost ports</td><td>Not observed</td></tr>
+              <tr><td>Order creation</td><td>Session created for the demo (not visible as a separate merchant call)</td><td>Demo merchant backend called first, then checkout opens</td><td>Not observed</td></tr>
+              <tr><td>Methods (from page copy or scripts)</td><td>Cards, Link, wallet button bundle; tax, promo codes, subscriptions toggles</td><td>Cards, netbanking, UPI, wallets, Apple Pay chunks; international cards and PayPal</td><td>Not observed</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><div><h2>PM takeaways</h2></div></div>
+        <div class="takeaways">
+          <div class="tk"><h3>Buy the iframe, buy the PCI scope</h3><p>Both vendors keep card fields in their own frames. The merchant page never holds a card number, which is what keeps a startup out of heavy PCI work. Building in-house loses that on day one.</p><span class="src">C2, C4</span></div>
+          <div class="tk"><h3>Pre-warm costs page weight</h3><p>Razorpay loads checkout.js and a hidden checkout iframe on page load; Stripe's demo loads nothing until the user asks. Pre-warming opens faster but adds requests to every visit. Load it on the pricing page, not the homepage.</p><span class="src">C1, C3</span></div>
+          <div class="tk"><h3>Fraud tooling is the hidden half</h3><p>Opening Razorpay's checkout pulled in Sardine, Stripe Radar, invisible hCaptcha and 90 localhost probes. Plan for this in your content security policy and privacy notice.</p><span class="src">C4</span></div>
+          <div class="tk"><h3>Your page is the heavy part</h3><p>Razorpay's demo page alone reached 37 hosts, 28 of them marketing and analytics, before checkout opened. Keep tags off the payment page: every script there can read the page.</p><span class="src">C3</span></div>
+          <div class="tk"><h3>Create orders server-side</h3><p>The Razorpay demo called its own backend to create an order before checkout opened. Amount and plan come from the server, never from the browser.</p><span class="src">C4</span></div>
+        </div>
+        <p class="note-line">Captured with REA on 2026-10-25 from public pages. Observations only; no vendor code reproduced. REA does not expose request initiators, so third-party calls inside a session are observed, not attributed. Evidence log: research.md.</p>
+      </div>
+    </section>
+
+    <!-- ================= SPEC ================= -->
+    <section id="spec" role="tabpanel" aria-labelledby="tab-spec" tabindex="0" hidden>
+      <div class="spec">
+        <nav class="spec-toc" aria-label="Spec contents">
+          <a href="#s-why">Why this layer</a>
+          <a href="#s-problem">Problem</a>
+          <a href="#s-users">Users</a>
+          <a href="#s-build">Build vs buy</a>
+          <a href="#s-metrics">Key metrics</a>
+          <a href="#s-reqs">Requirements</a>
+          <a href="#s-risks">Risks and trade-offs</a>
+          <a href="#s-first">What I'd ship first</a>
+        </nav>
+        <div class="spec-body">
+          <div class="callout">For a subscription business, payment success rate is revenue. A renewal that fails and is never retried is a customer lost without a decision ever being made. This spec covers checkout plus the recovery loop behind it.</div>
+
+          <section id="s-why">
+            <h2>Why every company needs this layer</h2>
+            <p>Anything that charges money needs a way to take cards and local methods, handle authentication, store payment methods safely and settle funds. In India that means UPI and e-mandates as much as cards. Almost no company should build the processing itself; the product work is in the checkout experience and in what happens when a payment fails.</p>
+          </section>
+
+          <section id="s-problem">
+            <h2>Problem</h2>
+            <ul>
+              <li><strong>Failed renewals leak quietly.</strong> In the sample data, 1,100 of 12,400 renewals fail in a month: ₹15.95 lakh of monthly revenue at risk.</li>
+              <li><strong>Failures are not one problem.</strong> An expired card needs a new card; insufficient funds needs a later retry; an abandoned 3DS step needs the customer back on session. One retry rule for all of them wastes attempts.</li>
+              <li><strong>Method mix matters.</strong> Card failure rate is higher than UPI or wallets in the sample, so offering a method switch is a recovery lever, not just a checkout option.</li>
+            </ul>
+          </section>
+
+          <section id="s-users">
+            <h2>Users</h2>
+            <ul>
+              <li><strong>Subscriber:</strong> wants to pay in the method they trust and not lose access because a card expired.</li>
+              <li><strong>Finance and RevOps:</strong> needs revenue at risk, recovered revenue and a clean audit trail.</li>
+              <li><strong>Support:</strong> needs to see why a payment failed in plain words, and what the customer should do next.</li>
+              <li><strong>Engineering:</strong> wants a vendor integration with small PCI scope and clear webhooks.</li>
+            </ul>
+          </section>
+
+          <section id="s-build">
+            <h2>Build vs buy</h2>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Option</th><th scope="col">Good for</th><th scope="col">Costs</th></tr></thead>
+                <tbody>
+                  <tr><td>Stripe</td><td>Global cards and wallets, hosted or embedded checkout, Billing for subscriptions, built-in retry tooling</td><td>Per-transaction fees; India coverage and local methods need checking for your entity</td></tr>
+                  <tr><td>Razorpay</td><td>India first: UPI, netbanking, wallets, cards, e-mandates and subscriptions</td><td>Per-transaction fees; mostly Indian merchants and customers</td></tr>
+                  <tr><td>Both, routed</td><td>Indian customers on Razorpay, international on Stripe</td><td>Two integrations, two reconciliations, routing logic</td></tr>
+                  <tr><td>In-house processing</td><td>Only at very large scale with a dedicated payments team</td><td>Full PCI scope, acquirer and network relationships, fraud, compliance. Not recommended.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="margin-top:0.8rem"><strong>Recommendation:</strong> buy processing and the card form. Build the thin layer on top that the vendor does not tailor to you: plan picker, failure messaging, the recovery policy and the health dashboard.</p>
+          </section>
+
+          <section id="s-metrics">
+            <h2>Key metrics</h2>
+            <p>These are <strong>targets</strong> for a first release, not results.</p>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Why</th></tr></thead>
+                <tbody>
+                  <tr><td>Renewal success rate (first attempt)</td><td>Target: +1 pt over baseline in 90 days</td><td>Every point is revenue with no new customer acquired</td></tr>
+                  <tr><td>Recovery rate of failed renewals</td><td>Target: 40% within 14 days</td><td>Measures the dunning policy directly</td></tr>
+                  <tr><td>Checkout conversion (plan to paid)</td><td>Target: no drop after launch</td><td>Guards against a new checkout that adds friction</td></tr>
+                  <tr><td>3DS / auth abandonment</td><td>Target: under 2% of attempts</td><td>Biggest failure reason the product can fix with better UX</td></tr>
+                  <tr><td>Time to explain a failure (support)</td><td>Target: under 1 minute</td><td>Plain-language reason codes cut tickets</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-reqs">
+            <h2>Requirements</h2>
+            <h3>Must</h3>
+            <ul>
+              <li>Vendor-hosted or vendor-iframe card fields. No card data on Inkwell servers.</li>
+              <li>Card, UPI and wallet in one checkout, with UPI recurring via e-mandate where supported.</li>
+              <li>Orders and amounts created server-side; webhook-driven status, idempotent handling.</li>
+              <li>Failure reason mapped to a plain message and a next action for the customer.</li>
+              <li>Retry schedule per failure reason, compliant with current RBI and network rules.</li>
+            </ul>
+            <h3>Should</h3>
+            <ul>
+              <li>Reminder emails tied to each retry, with a one-tap update-payment link.</li>
+              <li>Card updater where the vendor offers it.</li>
+              <li>Payments health dashboard: success rate, failures by reason and method, revenue at risk.</li>
+            </ul>
+            <h3>Could</h3>
+            <ul>
+              <li>"Switch to UPI" fallback for card failures.</li>
+              <li>Smart retry timing based on payday or historical success by hour.</li>
+              <li>Routing between two processors by method or region.</li>
+            </ul>
+          </section>
+
+          <section id="s-risks">
+            <h2>Risks and trade-offs</h2>
+            <ul>
+              <li><strong>Over-retrying.</strong> Too many attempts can raise decline rates and fees, and annoy customers. Cap retries per reason.</li>
+              <li><strong>Regulation.</strong> RBI e-mandate rules shape recurring debits in India, including pre-debit notification. Check current RBI rules with the vendor before setting retry timing.</li>
+              <li><strong>Vendor lock-in.</strong> Saved payment methods and mandates live with the vendor. Plan export and migration early.</li>
+              <li><strong>Third-party scripts.</strong> The teardown shows how many hosts a checkout can touch. Keep marketing tags off payment pages.</li>
+              <li><strong>Model risk.</strong> The simulator's assumptions are illustrative. Replace them with your own retry data before using them for planning.</li>
+            </ul>
+          </section>
+
+          <section id="s-first">
+            <h2>What I'd ship first</h2>
+            <ul>
+              <li><strong>Week 1-2:</strong> instrument failures by reason and method. Without this, nothing else can be measured.</li>
+              <li><strong>Week 3-4:</strong> plain-language failure messages and an update-payment link in one reminder email.</li>
+              <li><strong>Week 5-6:</strong> per-reason retry schedule (start with day 1/3/7) and the card updater.</li>
+              <li><strong>Then:</strong> the UPI fallback as an A/B test, judged on recovery rate and support tickets.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-scrim" id="tds" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tds-title">
+    <span class="bank-chip">Simulated issuer page</span>
+    <h3 id="tds-title">Confirm this payment</h3>
+    <p>Your bank asks you to approve this payment. In production this screen comes from the issuer inside the vendor's frame.</p>
+    <p class="mono" id="tds-amt"></p>
+    <div class="btn-row"><button class="btn" type="button" id="tds-ok">Approve</button><button class="btn ghost" type="button" id="tds-cancel">Cancel</button></div>
+  </div>
+</div>
+<div class="tip" id="tip" hidden role="tooltip"></div>
+
+<footer class="pfoot">
+  <div class="wrap">
+    <span>© 2026 Aayush Mahapatra</span>
+    <a href="../../index.html#stack">Back to portfolio</a>
+  </div>
+</footer>
+
+<script>
+'use strict';
+/* MODEL START */
+var METHODS = [
+  { key: 'card', name: 'Card', color: 'var(--c-card)', attempts: 6200, ok: 5580 },
+  { key: 'upi', name: 'UPI', color: 'var(--c-upi)', attempts: 4600, ok: 4232 },
+  { key: 'wallet', name: 'Wallet', color: 'var(--c-wallet)', attempts: 1600, ok: 1488 }
+];
+var REASONS = [
+  { key: 'funds', name: 'Insufficient funds', fail: { card: 150, upi: 130, wallet: 50 }, msg: 'Your bank says there is not enough balance. We will try again in a few days, or you can pay another way now.' },
+  { key: 'expired', name: 'Expired card', fail: { card: 180, upi: 0, wallet: 0 }, msg: 'This card has expired. Add a new card or switch to UPI to keep your plan.' },
+  { key: 'auth', name: '3DS / auth abandoned', fail: { card: 140, upi: 70, wallet: 20 }, msg: 'The bank approval step was not completed. Nothing was charged. Try again when you are ready.' },
+  { key: 'decline', name: 'Bank decline', fail: { card: 110, upi: 110, wallet: 30 }, msg: 'Your bank declined this payment without a reason. Try another card or method, or contact your bank.' },
+  { key: 'network', name: 'Network error', fail: { card: 40, upi: 58, wallet: 12 }, msg: 'We could not reach the bank. Nothing was charged. Please try again.' }
+];
+var DEFAULT_ASSUMP = {
+  per: {
+    funds: { retry: 22, email: 4, updater: 0, upi: 10, spacing: true },
+    expired: { retry: 2, email: 3, updater: 55, upi: 25, spacing: false },
+    auth: { retry: 4, email: 15, updater: 0, upi: 20, spacing: false },
+    decline: { retry: 10, email: 3, updater: 5, upi: 15, spacing: true },
+    network: { retry: 60, email: 0, updater: 0, upi: 5, spacing: false }
+  },
+  arpu: 1450, decay: 70, cancel: 2, noEmailUpi: 50
+};
+var PRESETS = { none: [], fast: [1, 2, 3], std: [1, 3, 7], patient: [1, 5, 10, 14] };
+var DAY_OPTIONS = [1, 2, 3, 5, 7, 10, 14];
+
+function totals() {
+  var att = 0, ok = 0;
+  METHODS.forEach(function (m) { att += m.attempts; ok += m.ok; });
+  return { attempts: att, ok: ok, failed: att - ok };
+}
+function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+
+// Recover one bucket of failed invoices (reason r, method m, count n).
+function recoverBucket(n, a, method, policy, g) {
+  var rem = n, rec = 0, cancelled = 0, by = { updater: 0, retries: 0, upi: 0 };
+  if (policy.updater && method === 'card' && a.updater > 0) {
+    var u = rem * clamp(a.updater, 0, 100) / 100; rec += u; rem -= u; by.updater += u;
+  }
+  var days = policy.days.slice().sort(function (x, y) { return x - y; });
+  var prev = 0;
+  days.forEach(function (d, k) {
+    var gap = d - prev;
+    var c = rem * clamp(g.cancel, 0, 100) / 100 * gap / 7; c = Math.min(c, rem); rem -= c; cancelled += c;
+    var p = (a.retry + (policy.email ? a.email : 0)) / 100 * Math.pow(clamp(g.decay, 0, 100) / 100, k);
+    if (a.spacing) p *= 0.5 + 0.5 * Math.min(gap, 7) / 7;
+    p = clamp(p, 0, 0.95);
+    var x = rem * p; rec += x; rem -= x; by.retries += x;
+    prev = d;
+  });
+  if (policy.upi && method === 'card') {
+    var f = clamp(a.upi, 0, 100) / 100 * (policy.email ? 1 : clamp(g.noEmailUpi, 0, 100) / 100);
+    var y = rem * f; rec += y; rem -= y; by.upi += y;
+  }
+  return { rec: rec, rem: rem, cancelled: cancelled, by: by };
+}
+
+function simulate(assump, policy) {
+  var rows = REASONS.map(function (r) {
+    var a = assump.per[r.key], out = { key: r.key, name: r.name, failed: 0, rec: 0, by: { updater: 0, retries: 0, upi: 0 } };
+    ['card', 'upi', 'wallet'].forEach(function (m) {
+      var n = r.fail[m]; if (!n) return;
+      var b = recoverBucket(n, a, m, policy, assump);
+      out.failed += n; out.rec += b.rec;
+      out.by.updater += b.by.updater; out.by.retries += b.by.retries; out.by.upi += b.by.upi;
+    });
+    out.rate = out.failed ? out.rec / out.failed : 0;
+    out.atRisk = out.failed * assump.arpu;
+    out.recRev = out.rec * assump.arpu;
+    var best = 'none', bv = 0.0001;
+    Object.keys(out.by).forEach(function (k) { if (out.by[k] > bv) { bv = out.by[k]; best = k; } });
+    out.lever = best;
+    return out;
+  });
+  var t = totals(), failed = 0, rec = 0;
+  rows.forEach(function (r) { failed += r.failed; rec += r.rec; });
+  return {
+    rows: rows, failed: failed, rec: rec, rate: failed ? rec / failed : 0,
+    atRisk: failed * assump.arpu, recRev: rec * assump.arpu,
+    before: t.ok / t.attempts, after: (t.ok + rec) / t.attempts
+  };
+}
+/* MODEL END */
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  initThemeToggle($('theme'));
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function inr(x) { return '₹' + Math.round(x).toLocaleString('en-IN'); }
+  function inrShort(x) {
+    if (x >= 1e7) return '₹' + (x / 1e7).toFixed(2) + ' cr';
+    if (x >= 1e5) return '₹' + (x / 1e5).toFixed(2) + ' L';
+    if (x >= 1e3) return '₹' + (x / 1e3).toFixed(1) + 'k';
+    return '₹' + Math.round(x);
+  }
+  function inrAxis(v) { return v >= 1e5 ? '₹' + (+(v / 1e5).toFixed(1)) + 'L' : v >= 1e3 ? '₹' + (+(v / 1e3).toFixed(0)) + 'k' : '₹' + Math.round(v); }
+  function pct(x, d) { return (x * 100).toFixed(d == null ? 1 : d) + '%'; }
+  function fmt(x) { return Math.round(x).toLocaleString('en-IN'); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function niceMax(v) {
+    var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+    var m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 4 ? 4 : n <= 5 ? 5 : n <= 8 ? 8 : 10;
+    return m * p;
+  }
+  function axis(el, max, fmtFn) {
+    var t = [0, 0.25, 0.5, 0.75, 1].map(function (f) { return '<span>' + fmtFn(max * f) + '</span>'; }).join('');
+    el.innerHTML = '<span></span><div class="ticks">' + t + '</div><span class="pad"></span>';
+  }
+
+  /* Tooltip shared by all bars */
+  var tip = $('tip');
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) { tip.hidden = true; return; }
+    tip.textContent = t.getAttribute('data-tip'); tip.hidden = false;
+    var x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+  });
+  document.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+
+  /* ---------------- Checkout ---------------- */
+  var PLANS = [
+    { id: 'starter', name: 'Starter', desc: 'Up to 3 members, 5 GB', month: 499 },
+    { id: 'team', name: 'Team', desc: 'Up to 20 members, approvals, 100 GB', month: 1499 },
+    { id: 'business', name: 'Business', desc: 'Unlimited members, SSO, audit log', month: 3999 }
+  ];
+  var TEST_CARDS = [
+    { num: '4242 4242 4242 4242', label: 'Succeeds', out: 'ok' },
+    { num: '4000 0000 0000 9995', label: 'Insufficient funds', out: 'funds' },
+    { num: '4000 0000 0000 0069', label: 'Expired card', out: 'expired' },
+    { num: '4000 0027 6000 3184', label: 'Asks for 3DS', out: '3ds' },
+    { num: '4000 0000 0000 0002', label: 'Bank decline', out: 'decline' },
+    { num: '4000 0000 0000 0119', label: 'Network error', out: 'network' }
+  ];
+  var state = { plan: 'team', period: 'month', method: 'card' };
+  var session = { attempts: 0, ok: 0, reasons: {} };
+
+  function price(p) { return state.period === 'month' ? p.month : p.month * 10; }
+  function renderPlans() {
+    $('plans').innerHTML = PLANS.map(function (p) {
+      var per = state.period === 'month' ? '/ month' : '/ year';
+      return '<label class="plan" for="pl-' + p.id + '"><input type="radio" name="plan" id="pl-' + p.id + '" value="' + p.id + '"' + (p.id === state.plan ? ' checked' : '') + '>' +
+        '<span><b>' + p.name + '</b><small>' + p.desc + '</small></span>' +
+        '<span class="price tnum">' + inr(price(p)) + '<small>' + per + '</small></span></label>';
+    }).join('');
+    renderSummary();
+  }
+  function renderSummary() {
+    var p = PLANS.filter(function (x) { return x.id === state.plan; })[0];
+    var base = price(p), gst = Math.round(base * 0.18);
+    $('summary').innerHTML = '<div><span>' + p.name + ' plan, billed ' + (state.period === 'month' ? 'monthly' : 'yearly') + '</span><span class="tnum">' + inr(base) + '</span></div>' +
+      '<div><span>GST 18% (sample)</span><span class="tnum">' + inr(gst) + '</span></div>' +
+      '<div class="total"><span>Due today</span><span class="tnum">' + inr(base + gst) + '</span></div>' +
+      '<div><span>Renews</span><span>' + (state.period === 'month' ? 'every month' : 'every year') + ', cancel any time</span></div>';
+    $('pay-btn').textContent = 'Pay ' + inr(base + gst);
+    state.total = base + gst;
+  }
+  $('plans').addEventListener('change', function (e) { state.plan = e.target.value; setStep('plan'); renderSummary(); });
+  function setPeriod(p) { state.period = p; $('bp-month').setAttribute('aria-pressed', String(p === 'month')); $('bp-year').setAttribute('aria-pressed', String(p === 'year')); renderPlans(); }
+  $('bp-month').addEventListener('click', function () { setPeriod('month'); });
+  $('bp-year').addEventListener('click', function () { setPeriod('year'); });
+
+  function setStep(s) {
+    var order = ['plan', 'pay', 'result'], i = order.indexOf(s);
+    order.forEach(function (k, j) {
+      var li = $('st-' + k);
+      if (j === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      li.classList.toggle('done', j < i);
+    });
+  }
+  $('pay-panel').addEventListener('focusin', function () { if (!$('st-result').hasAttribute('aria-current')) setStep('pay'); });
+
+  // Method tabs
+  var mtabs = ['card', 'upi', 'wallet'];
+  function selectMethod(m, focus) {
+    state.method = m;
+    mtabs.forEach(function (k) {
+      var on = k === m, t = $('mt-' + k);
+      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; $('mp-' + k).hidden = !on;
+      if (on && focus) t.focus();
+    });
+  }
+  mtabs.forEach(function (k, i) {
+    var t = $('mt-' + k);
+    t.addEventListener('click', function () { selectMethod(k); setStep('pay'); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      selectMethod(mtabs[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3], true);
+    });
+  });
+
+  // Test cards
+  $('tc-list').innerHTML = TEST_CARDS.map(function (c, i) {
+    return '<button type="button" class="tc" data-i="' + i + '" aria-label="Fill test card: ' + c.label + '">' + c.num.slice(-4) + ' · ' + c.label + '</button>';
+  }).join('');
+  $('tc-list').addEventListener('click', function (e) {
+    var b = e.target.closest('.tc'); if (!b) return;
+    var c = TEST_CARDS[+b.getAttribute('data-i')];
+    $('cc-num').value = c.num; $('cc-exp').value = '12/29'; $('cc-cvc').value = '123'; $('cc-name').value = 'Test Customer';
+    clearErrs(); setStep('pay');
+  });
+  $('cc-num').addEventListener('input', function (e) {
+    var d = e.target.value.replace(/\D/g, '').slice(0, 19);
+    e.target.value = d.replace(/(.{4})/g, '$1 ').trim();
+  });
+  $('cc-exp').addEventListener('input', function (e) {
+    var d = e.target.value.replace(/\D/g, '').slice(0, 4);
+    e.target.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+  });
+  $('cc-cvc').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+
+  function luhn(num) {
+    var s = 0, alt = false;
+    for (var i = num.length - 1; i >= 0; i--) { var n = +num[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } s += n; alt = !alt; }
+    return num.length >= 12 && s % 10 === 0;
+  }
+  function setErr(inputId, msg) {
+    var errId = inputId === 'upi-id' ? 'upi-err' : inputId + '-err';
+    $(inputId).setAttribute('aria-invalid', msg ? 'true' : 'false');
+    $(errId).textContent = msg || '';
+  }
+  function clearErrs() { ['cc-num', 'cc-exp', 'cc-cvc', 'upi-id'].forEach(function (k) { setErr(k, ''); }); }
+
+  function validateCard() {
+    var num = $('cc-num').value.replace(/\s/g, ''), ok = true;
+    if (!luhn(num)) { setErr('cc-num', 'Enter a valid card number. Try one of the test cards below.'); ok = false; } else setErr('cc-num', '');
+    var m = $('cc-exp').value.match(/^(\d{2})\/(\d{2})$/);
+    if (!m || +m[1] < 1 || +m[1] > 12) { setErr('cc-exp', 'Use MM/YY.'); ok = false; }
+    else {
+      var now = new Date(), y = 2000 + +m[2], mo = +m[1];
+      if (y < now.getFullYear() || (y === now.getFullYear() && mo < now.getMonth() + 1)) { setErr('cc-exp', 'This card has expired.'); ok = false; } else setErr('cc-exp', '');
+    }
+    if (!/^\d{3,4}$/.test($('cc-cvc').value)) { setErr('cc-cvc', 'Enter 3 or 4 digits.'); ok = false; } else setErr('cc-cvc', '');
+    return ok ? num : null;
+  }
+
+  var busy = false;
+  $('pay-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var outcome;
+    if (state.method === 'card') {
+      var num = validateCard(); if (!num) { return; }
+      var tc = TEST_CARDS.filter(function (c) { return c.num.replace(/\s/g, '') === num; })[0];
+      outcome = tc ? tc.out : 'ok';
+    } else if (state.method === 'upi') {
+      var v = $('upi-id').value.trim().toLowerCase();
+      if (!/^[a-z0-9.\-_]{2,}@[a-z]{2,}$/.test(v)) { setErr('upi-id', 'Enter a UPI ID like name@bank.'); return; }
+      setErr('upi-id', '');
+      outcome = { 'lowbalance@upi': 'funds', 'declined@upi': 'decline', 'timeout@upi': 'network' }[v] || 'upi-approve';
+    } else {
+      outcome = $('w-low').checked ? 'funds' : 'ok';
+    }
+    setStep('pay');
+    if (outcome === '3ds' || outcome === 'upi-approve') { openApprove(outcome); return; }
+    process(outcome);
+  });
+
+  var lastFocus = null;
+  function openApprove(kind) {
+    lastFocus = document.activeElement;
+    $('tds-title').textContent = kind === '3ds' ? 'Confirm this payment' : 'Approve in your UPI app';
+    $('tds-amt').textContent = inr(state.total) + ' to Inkwell' + (kind === 'upi-approve' && $('upi-autopay').checked ? ' · recurring mandate' : '');
+    $('tds').hidden = false; $('tds-ok').focus();
+  }
+  function closeApprove(result) { $('tds').hidden = true; if (lastFocus) lastFocus.focus(); process(result); }
+  $('tds-ok').addEventListener('click', function () { closeApprove('ok'); });
+  $('tds-cancel').addEventListener('click', function () { closeApprove('auth'); });
+  $('tds').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeApprove('auth'); }
+    if (e.key === 'Tab') { var a = $('tds-ok'), b = $('tds-cancel'); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); } }
+  });
+
+  function process(outcome) {
+    busy = true; var btn = $('pay-btn'); btn.disabled = true; btn.textContent = 'Processing…';
+    setTimeout(function () { busy = false; btn.disabled = false; renderSummary(); showResult(outcome); }, reduce ? 50 : 900);
+  }
+  var seq = 1040;
+  function showResult(outcome) {
+    session.attempts++;
+    var ok = outcome === 'ok', r = ok ? null : REASONS.filter(function (x) { return x.key === outcome; })[0];
+    if (ok) session.ok++; else session.reasons[r.name] = (session.reasons[r.name] || 0) + 1;
+    var p = PLANS.filter(function (x) { return x.id === state.plan; })[0];
+    var methodName = { card: 'Card', upi: 'UPI', wallet: 'Wallet' }[state.method];
+    var el = $('co-result');
+    var icon = ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/></svg>';
+    var html = '<div class="result ' + (ok ? 'ok' : 'fail') + '"><div class="badge">' + icon + '</div>';
+    if (ok) {
+      html += '<h3>You are on the ' + p.name + ' plan</h3><p>Payment of ' + inr(state.total) + ' succeeded. A receipt would be emailed. Nothing was charged: this is a simulation.</p>' +
+        '<dl class="kv"><dt>Invoice</dt><dd>INK-SAMPLE-' + (seq++) + '</dd><dt>Method</dt><dd>' + methodName + '</dd><dt>Next renewal</dt><dd>' + (state.period === 'month' ? 'in 1 month' : 'in 12 months') + '</dd></dl>';
+    } else {
+      html += '<h3>Payment did not go through</h3><p>' + esc(r.msg) + '</p>' +
+        '<dl class="kv"><dt>Reason code</dt><dd>' + r.key + '</dd><dt>Method</dt><dd>' + methodName + '</dd><dt>Customer sees</dt><dd>Plain message plus one next action</dd></dl>' +
+        '<p>If this were a renewal, the recovery policy below decides what happens next for "' + esc(r.name) + '".</p>';
+    }
+    html += '<div class="btn-row"><button class="btn ghost small" type="button" id="again">Try another payment</button>' +
+      (ok ? '' : '<a class="btn small" href="#b-dunning" id="to-sim" data-reason="' + r.key + '">See recovery for this reason</a>') + '</div></div>';
+    el.innerHTML = html; el.hidden = false; $('co-main').hidden = true; setStep('result'); el.focus();
+    $('again').addEventListener('click', function () { el.hidden = true; $('co-main').hidden = false; setStep('pay'); $('pay-btn').focus(); });
+    var ts = $('to-sim');
+    if (ts) ts.addEventListener('click', function () {
+      setTimeout(function () {
+        var row = document.querySelector('#tb-sim tr[data-key="' + ts.getAttribute('data-reason') + '"]');
+        if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+      }, 300);
+    });
+    renderSession();
+  }
+  function renderSession() {
+    var parts = Object.keys(session.reasons).map(function (k) { return k + ' ' + session.reasons[k]; });
+    $('session-strip').innerHTML = '<span class="pill info">Your test checkouts this visit</span><span>' + session.attempts + ' attempts · ' + session.ok + ' succeeded' + (parts.length ? ' · ' + esc(parts.join(', ')) : '') + '</span><span class="sample-note">Not added to the 30-day sample totals.</span>';
+  }
+
+  /* ---------------- Health dashboard ---------------- */
+  function kpi(label, val, sub, color) {
+    return '<div class="kpi" style="--kc:' + color + '"><span class="k-label">' + label + '</span><span class="k-val">' + val + '</span><span class="k-sub">' + sub + '</span></div>';
+  }
+  function renderHealth() {
+    var t = totals(), arpu = assump.arpu;
+    $('h-kpis').innerHTML =
+      kpi('Success rate', pct(t.ok / t.attempts), fmt(t.ok) + ' of ' + fmt(t.attempts) + ' renewals', 'var(--ok)') +
+      kpi('Failed renewals', fmt(t.failed), 'sample, last 30 days', 'var(--bad)') +
+      kpi('Revenue at risk', inrShort(t.failed * arpu), 'per month at ' + inr(arpu) + ' avg invoice', 'var(--warm)') +
+      kpi('Top reason', 'Funds', 'insufficient funds, 30% of failures', 'var(--accent)');
+
+    // Failures by reason, stacked by method
+    $('lg-reason').innerHTML = METHODS.map(function (m) { return '<span><i style="background:' + m.color + '"></i>' + m.name + '</span>'; }).join('');
+    var max = niceMax(Math.max.apply(null, REASONS.map(function (r) { return r.fail.card + r.fail.upi + r.fail.wallet; })));
+    $('ch-reason').innerHTML = REASONS.map(function (r) {
+      var tot = r.fail.card + r.fail.upi + r.fail.wallet;
+      var segs = METHODS.filter(function (m) { return r.fail[m.key] > 0; }).map(function (m) {
+        return '<span class="seg hit" style="width:' + (r.fail[m.key] / max * 100) + '%;background:' + m.color + '" data-tip="' + r.name + ' · ' + m.name + ': ' + r.fail[m.key] + '"></span>';
+      }).join('');
+      return '<div class="hrow" role="img" aria-label="' + r.name + ': ' + tot + ' failed, card ' + r.fail.card + ', UPI ' + r.fail.upi + ', wallet ' + r.fail.wallet + '"><span class="lab">' + r.name + '</span><div class="track">' + segs + '</div><span class="val">' + tot + '</span></div>';
+    }).join('');
+    axis($('ax-reason'), max, function (v) { return Math.round(v); });
+
+    // Failure rate by method
+    var mmax = 0.12;
+    $('ch-method').innerHTML = METHODS.map(function (m) {
+      var fr = (m.attempts - m.ok) / m.attempts;
+      return '<div class="hrow" role="img" aria-label="' + m.name + ' failure rate ' + pct(fr) + '"><span class="lab">' + m.name + '</span><div class="track"><span class="seg hit" style="width:' + (fr / mmax * 100) + '%;background:' + m.color + '" data-tip="' + m.name + ': ' + fmt(m.attempts - m.ok) + ' failed of ' + fmt(m.attempts) + '"></span></div><span class="val">' + pct(fr) + '</span></div>';
+    }).join('');
+    axis($('ax-method'), mmax, function (v) { return Math.round(v * 100) + '%'; });
+    $('tb-method').innerHTML = METHODS.map(function (m) {
+      return '<tr><td>' + m.name + '</td><td class="tnum">' + fmt(m.attempts) + '</td><td class="tnum">' + fmt(m.ok) + '</td><td class="tnum">' + pct(m.ok / m.attempts) + '</td></tr>';
+    }).join('');
+    renderLine();
+  }
+
+  // Deterministic daily series around 91%
+  var DAILY = (function () {
+    var out = [];
+    for (var d = 1; d <= 30; d++) {
+      var v = 91.1 + 0.9 * Math.sin(d * 0.9) + 0.5 * Math.cos(d * 2.3);
+      if (d === 19) v = 84.6; if (d === 20) v = 89.2;
+      out.push({ day: d, v: Math.round(v * 10) / 10 });
+    }
+    return out;
+  })();
+  function renderLine() {
+    var W = 720, H = 220, L = 44, R = 12, T = 12, B = 28, y0 = 80, y1 = 100;
+    var x = function (d) { return L + (d - 1) / 29 * (W - L - R); };
+    var y = function (v) { return T + (y1 - v) / (y1 - y0) * (H - T - B); };
+    var grid = [80, 85, 90, 95, 100].map(function (g) {
+      return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="var(--line)" stroke-width="1"/>' +
+        '<text x="' + (L - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end" font-size="11" fill="var(--muted)" font-family="IBM Plex Mono, monospace">' + g + '%</text>';
+    }).join('');
+    var xt = [1, 8, 15, 22, 30].map(function (d) { return '<text x="' + x(d) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="IBM Plex Mono, monospace">Day ' + d + '</text>'; }).join('');
+    var path = DAILY.map(function (p, i) { return (i ? 'L' : 'M') + x(p.day).toFixed(1) + ' ' + y(p.v).toFixed(1); }).join(' ');
+    var dip = DAILY[18];
+    $('ch-line').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Daily success rate over 30 days, between 84.6% and 92.4%, dip on day 19">' + grid + xt +
+      '<path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle cx="' + x(dip.day) + '" cy="' + y(dip.v) + '" r="4" fill="var(--bad)" stroke="var(--panel-2)" stroke-width="2"/>' +
+      '<text x="' + (x(dip.day) + 8) + '" y="' + (y(dip.v) + 4) + '" font-size="11" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif">Gateway incident (sample)</text>' +
+      '<line id="xh" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>' +
+      '<circle id="xp" r="4" fill="var(--accent)" stroke="var(--panel-2)" stroke-width="2" visibility="hidden"/>' +
+      '<rect id="xr" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="transparent"/></svg>';
+    var svg = $('ch-line').querySelector('svg'), xr = $('xr'), xh = $('xh'), xp = $('xp');
+    xr.addEventListener('mousemove', function (e) {
+      var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      var loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+      var d = clamp(Math.round((loc.x - L) / (W - L - R) * 29) + 1, 1, 30), p = DAILY[d - 1];
+      xh.setAttribute('x1', x(d)); xh.setAttribute('x2', x(d)); xh.setAttribute('visibility', 'visible');
+      xp.setAttribute('cx', x(d)); xp.setAttribute('cy', y(p.v)); xp.setAttribute('visibility', 'visible');
+      tip.textContent = 'Day ' + d + ': ' + p.v.toFixed(1) + '% success (sample)'; tip.hidden = false;
+      tip.style.left = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+    });
+    xr.addEventListener('mouseleave', function () { xh.setAttribute('visibility', 'hidden'); xp.setAttribute('visibility', 'hidden'); tip.hidden = true; });
+  }
+
+  /* ---------------- Simulator ---------------- */
+  var assump = JSON.parse(JSON.stringify(DEFAULT_ASSUMP));
+  var policy = { days: PRESETS.std.slice(), email: true, updater: true, upi: false };
+
+  $('days').innerHTML = DAY_OPTIONS.map(function (d) {
+    return '<span class="day"><input type="checkbox" id="day-' + d + '" value="' + d + '"><label for="day-' + d + '">Day ' + d + '</label></span>';
+  }).join('');
+  function syncDays() { DAY_OPTIONS.forEach(function (d) { $('day-' + d).checked = policy.days.indexOf(d) >= 0; }); }
+  $('days').addEventListener('change', function () {
+    policy.days = DAY_OPTIONS.filter(function (d) { return $('day-' + d).checked; });
+    var match = 'custom';
+    Object.keys(PRESETS).forEach(function (k) { if (PRESETS[k].join() === policy.days.join()) match = k; });
+    $('preset').value = match; renderSim();
+  });
+  $('preset').addEventListener('change', function (e) {
+    if (e.target.value !== 'custom') { policy.days = PRESETS[e.target.value].slice(); syncDays(); }
+    renderSim();
+  });
+  [['lv-email', 'email'], ['lv-updater', 'updater'], ['lv-upi', 'upi']].forEach(function (p) {
+    $(p[0]).addEventListener('change', function (e) { policy[p[1]] = e.target.checked; renderSim(); });
+  });
+
+  function renderAssump() {
+    $('tb-assump').querySelector('tbody').innerHTML = REASONS.map(function (r) {
+      var a = assump.per[r.key];
+      function cell(f, label) { return '<td><label class="sr-only" for="a-' + r.key + '-' + f + '">' + r.name + ': ' + label + '</label><input type="number" min="0" max="100" step="1" id="a-' + r.key + '-' + f + '" data-r="' + r.key + '" data-f="' + f + '" value="' + a[f] + '"></td>'; }
+      return '<tr><td>' + r.name + '</td>' + cell('retry', 'retry success percent') + cell('email', 'email adds points') + cell('updater', 'card updater percent') + cell('upi', 'UPI switch percent') +
+        '<td><label class="check" for="a-' + r.key + '-spacing"><input type="checkbox" id="a-' + r.key + '-spacing" data-r="' + r.key + '" data-f="spacing"' + (a.spacing ? ' checked' : '') + '> <span class="sr-only">' + r.name + ': needs spacing</span><span aria-hidden="true">' + (a.spacing ? 'Yes' : 'No') + '</span></label></td></tr>';
+    }).join('');
+    $('g-arpu').value = assump.arpu; $('g-decay').value = assump.decay; $('g-cancel').value = assump.cancel; $('g-noemail').value = assump.noEmailUpi;
+  }
+  $('tb-assump').addEventListener('input', function (e) {
+    var t = e.target, r = t.getAttribute('data-r'), f = t.getAttribute('data-f'); if (!r) return;
+    if (f === 'spacing') { assump.per[r].spacing = t.checked; t.parentNode.querySelector('[aria-hidden]').textContent = t.checked ? 'Yes' : 'No'; }
+    else { var v = parseFloat(t.value); assump.per[r][f] = isFinite(v) ? clamp(v, 0, 100) : 0; }
+    renderSim();
+  });
+  [['g-arpu', 'arpu', 1, 1e7], ['g-decay', 'decay', 0, 100], ['g-cancel', 'cancel', 0, 100], ['g-noemail', 'noEmailUpi', 0, 100]].forEach(function (g) {
+    $(g[0]).addEventListener('input', function (e) { var v = parseFloat(e.target.value); if (isFinite(v)) { assump[g[1]] = clamp(v, g[2], g[3]); renderSim(); renderHealth(); } });
+  });
+  $('reset-assump').addEventListener('click', function () { assump = JSON.parse(JSON.stringify(DEFAULT_ASSUMP)); renderAssump(); renderSim(); renderHealth(); });
+
+  function renderTimeline() {
+    var maxD = 15, pts = [{ d: 0, cls: 'fail', l: 'D0' }], last = -99;
+    policy.days.forEach(function (d) { pts.push({ d: d, cls: '', l: 'D' + d }); });
+    if (policy.upi) pts.push({ d: (policy.days.length ? policy.days[policy.days.length - 1] : 0) + 1, cls: 'upi', l: 'UPI' });
+    $('timeline').innerHTML = '<div class="base"></div>' + pts.map(function (p) {
+      var left = clamp(p.d / maxD * 100, 0, 100), show = left - last >= 9;
+      if (show) last = left;
+      return '<span class="dot ' + p.cls + '" style="left:' + left + '%"></span>' + (show ? '<span class="lbl" style="left:' + left + '%">' + p.l + '</span>' : '');
+    }).join('');
+    $('tl-cap').textContent = 'Timeline: D0 failure' + (policy.updater ? ' + card updater' : '') + (policy.days.length ? ', retries on ' + policy.days.map(function (d) { return 'D' + d; }).join(', ') : ', no retries') + (policy.upi ? ', then UPI offer' : '') + '.';
+  }
+
+  var LEVER = { updater: 'Card updater', retries: 'Retries', upi: 'UPI switch', none: 'None' };
+  function renderSim() {
+    var s = simulate(assump, policy);
+    renderTimeline();
+    $('s-kpis').innerHTML =
+      kpi('Recovered / mo', inrShort(s.recRev), 'of ' + inrShort(s.atRisk) + ' at risk', 'var(--ok)') +
+      kpi('Recovery rate', pct(s.rate), fmt(s.rec) + ' of ' + fmt(s.failed) + ' invoices', 'var(--accent)') +
+      kpi('Net success', pct(s.after), 'from ' + pct(s.before) + ' before', 'var(--ok)') +
+      kpi('Still lost / mo', inrShort(s.atRisk - s.recRev), fmt(s.failed - s.rec) + ' invoices', 'var(--bad)');
+
+    // Before / after, one scale
+    var max = niceMax(s.atRisk);
+    var lostC = 'color-mix(in srgb, var(--bad) 70%, var(--panel))';
+    $('ch-ba').innerHTML =
+      '<div class="hrow" role="img" aria-label="Before: ' + inr(s.atRisk) + ' lost"><span class="lab">Before</span><div class="track"><span class="seg hit" style="width:' + (s.atRisk / max * 100) + '%;background:var(--bad)" data-tip="Before: ' + inr(s.atRisk) + ' lost per month"></span></div><span class="val">' + inrShort(s.atRisk) + '</span></div>' +
+      '<div class="hrow" role="img" aria-label="After: ' + inr(s.recRev) + ' recovered, ' + inr(s.atRisk - s.recRev) + ' still lost"><span class="lab">After</span><div class="track">' +
+      (s.recRev > 0 ? '<span class="seg hit" style="width:' + (s.recRev / max * 100) + '%;background:var(--ok)" data-tip="Recovered: ' + inr(s.recRev) + '"></span>' : '') +
+      '<span class="seg hit" style="width:' + ((s.atRisk - s.recRev) / max * 100) + '%;background:var(--bad)" data-tip="Still lost: ' + inr(s.atRisk - s.recRev) + '"></span></div><span class="val">' + inrShort(s.atRisk - s.recRev) + ' lost</span></div>';
+    axis($('ax-ba'), max, inrAxis);
+
+    var rmax = niceMax(Math.max.apply(null, s.rows.map(function (r) { return r.atRisk; })));
+    $('ch-sreason').innerHTML = s.rows.map(function (r) {
+      return '<div class="hrow" role="img" aria-label="' + r.name + ': ' + inr(r.recRev) + ' recovered of ' + inr(r.atRisk) + '"><span class="lab">' + r.name + '</span><div class="track">' +
+        (r.recRev > 0 ? '<span class="seg hit" style="width:' + (r.recRev / rmax * 100) + '%;background:var(--ok)" data-tip="' + r.name + ' recovered: ' + inr(r.recRev) + ' (' + pct(r.rate) + ')"></span>' : '') +
+        '<span class="seg hit" style="width:' + ((r.atRisk - r.recRev) / rmax * 100) + '%;background:' + lostC + '" data-tip="' + r.name + ' still lost: ' + inr(r.atRisk - r.recRev) + '"></span></div><span class="val">' + pct(r.rate, 0) + '</span></div>';
+    }).join('');
+    axis($('ax-sreason'), rmax, inrAxis);
+
+    $('tb-sim').querySelector('tbody').innerHTML = s.rows.map(function (r) {
+      return '<tr data-key="' + r.key + '"><td>' + r.name + '</td><td class="tnum">' + fmt(r.failed) + '</td><td class="tnum">' + fmt(r.rec) + '</td><td class="tnum">' + pct(r.rate) + '</td><td class="tnum">' + inr(r.recRev) + '</td><td>' + LEVER[r.lever] + '</td></tr>';
+    }).join('') + '<tr><td>Total</td><td class="tnum">' + fmt(s.failed) + '</td><td class="tnum">' + fmt(s.rec) + '</td><td class="tnum">' + pct(s.rate) + '</td><td class="tnum">' + inr(s.recRev) + '</td><td></td></tr>';
+  }
+
+  /* ---------------- Tabs ---------------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs [role="tab"]'));
+  function selectTab(name, updateHash) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('aria-controls') === name;
+      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (updateHash && history.replaceState) history.replaceState(null, '', '#' + name);
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(t.getAttribute('aria-controls'), true); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      var n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      selectTab(n.getAttribute('aria-controls'), true); n.focus();
+    });
+  });
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'spec' || h === 'prototype' || h === 'teardown') selectTab(h, false);
+    else if (h.indexOf('s-') === 0) selectTab('spec', false);
+    else if (h.indexOf('b-') === 0) selectTab('prototype', false);
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+
+  /* ---------------- Teardown charts ---------------- */
+  var HOSTS = [
+    { id: 'C1 Stripe landing', v: 1, f: 0, o: 2 },
+    { id: 'C2 Stripe demo', v: 10, f: 0, o: 3 },
+    { id: 'C3 Razorpay landing', v: 9, f: 0, o: 28 },
+    { id: 'C4 Razorpay checkout', v: 9, f: 15, o: 35 },
+    { id: 'C5 PayPal docs', v: 3, f: 0, o: 3 }
+  ];
+  var hmax = 60;
+  $('ch-hosts').innerHTML = HOSTS.map(function (h) {
+    var tot = h.v + h.f + h.o;
+    var segs = [[h.v, 'var(--accent)', 'payment vendor'], [h.f, 'var(--warm)', 'other payment or fraud'], [h.o, 'var(--c-wallet)', 'everything else']]
+      .filter(function (s) { return s[0] > 0; })
+      .map(function (s) { return '<span class="seg hit" style="width:' + (s[0] / hmax * 100) + '%;background:' + s[1] + '" data-tip="' + h.id + ': ' + s[0] + ' ' + s[2] + ' hosts"></span>'; }).join('');
+    return '<div class="hrow" role="img" aria-label="' + h.id + ': ' + tot + ' hosts; vendor ' + h.v + ', other payment or fraud ' + h.f + ', everything else ' + h.o + '"><span class="lab">' + h.id + '</span><div class="track">' + segs + '</div><span class="val">' + tot + '</span></div>';
+  }).join('');
+  axis($('ax-hosts'), hmax, function (v) { return Math.round(v); });
+
+  var REQ = [
+    { g: 'Stripe · C2', rows: [['js.stripe.com', 40, 'v'], ['maps.googleapis.com', 8, 'o'], ['checkout.stripe.dev', 6, 'v'], ['api.stripe.com', 3, 'v'], ['m.stripe.com', 3, 'v'], ['b.stripecdn.com', 3, 'v'], ['5 other Stripe hosts', 8, 'v']] },
+    { g: 'Razorpay · C4', rows: [['checkout-static-next', 109, 'v'], ['localhost:7071', 30, 'o'], ['localhost:7070', 30, 'o'], ['localhost:37857', 30, 'o'], ['cdn.razorpay.com', 24, 'v'], ['lumberjack.razorpay.com', 12, 'v'], ['js.stripe.com', 9, 'f'], ['24 other hosts', 50, 'o']] }
+  ];
+  var rqmax = 120, CC = { v: 'var(--accent)', f: 'var(--warm)', o: 'var(--c-wallet)' };
+  $('ch-req').innerHTML = REQ.map(function (grp) {
+    return '<p class="ctl-title" style="margin-top:0.4rem">' + grp.g + '</p>' + grp.rows.map(function (r) {
+      return '<div class="hrow" role="img" aria-label="' + r[0] + ': ' + r[1] + ' requests"><span class="lab" title="' + r[0] + '">' + r[0] + '</span><div class="track"><span class="seg hit" style="width:' + (r[1] / rqmax * 100) + '%;background:' + CC[r[2]] + '" data-tip="' + r[0] + ': ' + r[1] + ' requests"></span></div><span class="val">' + r[1] + '</span></div>';
+    }).join('');
+  }).join('');
+  axis($('ax-req'), rqmax, function (v) { return Math.round(v); });
+
+  /* ---------------- Init ---------------- */
+  renderPlans(); selectMethod('card');
+  $('cc-num').value = '4000 0000 0000 9995'; $('cc-exp').value = '12/29'; $('cc-cvc').value = '123'; $('cc-name').value = 'Test Customer';
+  syncDays(); renderAssump(); renderHealth(); renderSim(); renderSession();
+})();
+</script>
+</body>
+</html>

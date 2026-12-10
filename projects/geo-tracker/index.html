@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>GEO Tracker · Aayush Mahapatra</title>
+<meta name="description" content="Working prototype by Aayush Mahapatra: GEO Tracker asks ChatGPT, Perplexity, Gemini and Claude the questions buyers ask, several times each, and measures how often a brand is mentioned, where it ranks and which sources are cited, with confidence intervals.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../../assets/base.css">
+<script src="../../assets/theme.js"></script>
+<style>
+  :root { --focus: var(--accent); --ctx: #62808F; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --ctx: #7D94A1; } }
+  :root[data-theme="light"] { --ctx: #7D94A1; }
+  [hidden] { display: none !important; }
+  .tabpanel { margin-top: 1.5rem; }
+  .sec { margin-top: 2.5rem; }
+  .sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .sec-h h2 { font-size: 1.2rem; letter-spacing: -0.01em; margin: 0; }
+  .sec-h p { margin: 0; color: var(--muted); font-size: 0.875rem; max-width: 40rem; }
+
+  /* Controls */
+  .bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); }
+  .bar-top .field { grid-auto-flow: column; align-items: center; gap: 0.6rem; }
+  .bar-top .select { width: auto; padding: 0.45rem 0.7rem; }
+  .bar-top .mono { font-size: 0.75rem; color: var(--muted); }
+  .demo { margin-top: 1rem; border-color: color-mix(in srgb, var(--warm) 45%, var(--line)); background: color-mix(in srgb, var(--warm) 9%, var(--panel)); }
+  .demo b { color: var(--warm); }
+
+  /* Findings */
+  .findings { margin-top: 1.25rem; padding: 1.1rem 1.25rem; }
+  .findings h2 { font-size: 1rem; margin: 0 0 0.6rem; }
+  .findings ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; color: var(--muted); }
+  .findings li::marker { color: var(--accent); }
+  .findings b { color: var(--ink); font-weight: 600; }
+
+  /* Platform cards with CI whiskers */
+  .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+  .card { padding: 1.1rem 1.15rem 1rem; display: grid; gap: 0.55rem; }
+  .card .lab { font-size: 0.82rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.5rem; }
+  .card .lab .mono { font-size: 0.72rem; }
+  .card .val { font-family: var(--f-display); font-size: 2.1rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  .card .sub { font-size: 0.8rem; color: var(--muted); }
+  .ci { position: relative; height: 20px; }
+  .ci .track { position: absolute; left: 0; right: 0; top: 7px; height: 6px; border-radius: 3px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .ci .fill { position: absolute; left: 0; top: 4px; height: 12px; border-radius: 0 4px 4px 0; background: var(--focus); }
+  .ci .wh { position: absolute; top: 9px; height: 2px; background: var(--ink); opacity: .75; }
+  .ci .wh::before, .ci .wh::after { content: ""; position: absolute; top: -4px; width: 2px; height: 10px; background: var(--ink); }
+  .ci .wh::before { left: 0; } .ci .wh::after { right: 0; }
+  .card .meta { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.8rem; color: var(--muted); }
+  .card .meta b { color: var(--ink); font-weight: 600; }
+
+  /* Leaderboard */
+  .lb td { white-space: nowrap; }
+  .lb tr { cursor: pointer; }
+  .lb tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .lb tr.is-focus td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .lb tr.is-focus td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .cell { display: grid; grid-template-columns: 2.6rem 1fr; align-items: center; gap: 0.5rem; min-width: 7.5rem; }
+  .cell .num { font-family: var(--f-mono); font-size: 0.8rem; color: var(--ink); text-align: right; }
+  .cell .b { height: 10px; border-radius: 0 4px 4px 0; background: var(--ctx); }
+  .is-focus .cell .b { background: var(--focus); }
+  .cell .t { position: relative; height: 10px; }
+
+  /* Prompt x platform dot matrix */
+  .mx { width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 34rem; }
+  .mx th, .mx td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .mx th { font-family: var(--f-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; background: var(--panel-2); }
+  .mx tr:last-child td { border-bottom: 0; }
+  .mx td.q { color: var(--ink); max-width: 26rem; }
+  .mx td.q span { color: var(--muted); font-family: var(--f-mono); font-size: 0.72rem; margin-right: 0.4rem; }
+  .dots { display: inline-flex; gap: 6px; padding: 6px 8px; border-radius: 9px; border: 1px solid transparent; background: none; cursor: pointer; }
+  .dots:hover, .dots[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel); }
+  .dot.on { background: var(--focus); }
+  .dot.off { background: transparent; border: 2px solid var(--ctx); }
+  .dot.err { background: transparent; border: 2px dashed var(--bad); }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.8rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 0.45rem; }
+
+  /* Answer explorer */
+  .ex { padding: 1.25rem; display: grid; gap: 1rem; }
+  .ex-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; }
+  .ex-h h3 { margin: 0; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .runs { display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 980px) { .runs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .run { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 0.9rem; display: grid; gap: 0.6rem; align-content: start; min-width: 0; }
+  .run-h { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+  .run-h .mono { font-size: 0.72rem; color: var(--muted); margin-right: 0.25rem; }
+  .txt { font-size: 0.84rem; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto; padding-right: 0.25rem; }
+  .txt mark { background: color-mix(in srgb, var(--ctx) 22%, transparent); color: var(--ink); border-radius: 4px; padding: 0 2px; }
+  .txt mark.f { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  .src { font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .src a { text-decoration: none; border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.4rem; font-family: var(--f-mono); font-size: 0.7rem; }
+  .src a:hover { border-color: var(--accent); color: var(--ink); }
+  .src a.f { border-color: var(--accent); color: var(--ink); }
+
+  /* Cited domains */
+  .doms { padding: 1.1rem 1.25rem; display: grid; gap: 0.45rem; }
+  .dom { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr; gap: 0.75rem; align-items: center; font-size: 0.85rem; }
+  .dom .n { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dom .n small { color: var(--muted); font-family: var(--f-mono); font-size: 0.7rem; margin-left: 0.35rem; }
+  .dom .r { display: flex; align-items: center; gap: 0.5rem; }
+  .dom .b { height: 14px; border-radius: 0 4px 4px 0; background: var(--ctx); }
+  .dom .b.f { background: var(--focus); }
+  .dom .c { font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); }
+  .how { margin-top: 1rem; font-size: 0.8rem; color: var(--muted); max-width: 52rem; }
+
+  /* Tooltip */
+  .tip { position: fixed; z-index: 80; pointer-events: none; max-width: 18rem; padding: 0.5rem 0.65rem; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); font-size: 0.78rem; color: var(--ink); opacity: 0; transition: opacity .12s; }
+  .tip.on { opacity: 1; }
+  .tip .m { color: var(--muted); }
+
+  .pipe { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); margin-top: 1rem; }
+  .pipe div { border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 0.9rem; background: var(--panel); font-size: 0.85rem; color: var(--muted); }
+  .pipe b { display: block; color: var(--ink); font-family: var(--f-display); margin-bottom: 0.2rem; }
+</style>
+</head>
+<body>
+
+<nav class="pnav" aria-label="Site">
+  <div class="wrap">
+    <a class="back" href="../../index.html#projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back to portfolio</a>
+    <div class="nav-right">
+      <a class="brand" href="../../index.html"><span class="mark">AM</span><span class="brand-name">Aayush Mahapatra</span></a>
+      <button class="icon-btn" id="theme" type="button"></button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <header class="phero">
+    <div class="wrap">
+      <span class="concept">Working prototype · Built with Claude Code</span>
+      <h1>GEO Tracker</h1>
+      <p class="lede">How often do AI assistants recommend a brand? This tracker asks them the questions buyers ask, several times each, then measures mentions, rank and cited sources. It supports ChatGPT, Perplexity, Gemini and Claude, and reports confidence intervals, because AI answers change from one run to the next.</p>
+      <div class="facts-row">
+        <span>Role: <b>Product and build (solo)</b></span>
+        <span>Stack: <b>Python collector, plain JS dashboard</b></span>
+        <span>Data: <b id="f-data">loading</b></span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Project views">
+        <button class="tab" role="tab" id="tab-tracker" aria-controls="panel-tracker" aria-selected="true" data-tab="tracker" type="button">Tracker</button>
+        <button class="tab" role="tab" id="tab-writeup" aria-controls="panel-writeup" aria-selected="false" data-tab="writeup" type="button" tabindex="-1">Write-up</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section class="tabpanel" id="panel-tracker" role="tabpanel" aria-labelledby="tab-tracker">
+      <div class="bar-top">
+        <div class="field">
+          <label for="focus">Focus brand</label>
+          <select class="select" id="focus"></select>
+        </div>
+        <span class="mono" id="scope">Loading data…</span>
+      </div>
+      <div class="callout demo" id="demo" hidden><b>Sample data.</b> These answers are synthetic, generated only to build and review the layout. They are not real AI answers. Run the collector with API keys to replace them.</div>
+
+      <div class="panel findings" id="findings" hidden>
+        <h2>What the data says</h2>
+        <ul id="find-list"></ul>
+      </div>
+
+      <section class="sec" aria-labelledby="h-vis">
+        <div class="sec-h">
+          <h2 id="h-vis">Visibility by platform</h2>
+          <p>Share of answers that mention the focus brand. The whisker is the 95% confidence interval: with this many answers, differences inside it may be noise.</p>
+        </div>
+        <div class="cards" id="cards"></div>
+      </section>
+
+      <section class="sec" aria-labelledby="h-lb">
+        <div class="sec-h">
+          <h2 id="h-lb">Leaderboard</h2>
+          <p>Every tracked brand, share of answers mentioning it. Click a row to make it the focus brand.</p>
+        </div>
+        <div class="tbl-wrap"><table class="tbl lb" id="lb"></table></div>
+      </section>
+
+      <section class="sec" aria-labelledby="h-mx">
+        <div class="sec-h">
+          <h2 id="h-mx">Prompt by platform</h2>
+          <div class="legend" aria-hidden="true">
+            <span><i class="dot on"></i>Mentioned</span>
+            <span><i class="dot off"></i>Not mentioned</span>
+            <span><i class="dot err"></i>Run failed</span>
+          </div>
+        </div>
+        <p class="sample-note" style="margin:-0.5rem 0 1rem">One dot per run. Select a cell to read the answers.</p>
+        <div class="tbl-wrap"><table class="mx" id="mx"></table></div>
+        <div class="panel ex" id="ex" style="margin-top:1rem" aria-live="polite"></div>
+      </section>
+
+      <section class="sec" aria-labelledby="h-dom">
+        <div class="sec-h">
+          <h2 id="h-dom">Most-cited sources</h2>
+          <p>Domains the assistants linked to, across all platforms. Brand sites are labelled; the focus brand's site is highlighted.</p>
+        </div>
+        <div class="panel doms" id="doms"></div>
+        <p class="how">Mentions are matched on brand names and aliases at word boundaries (case-sensitive where the name is also an ordinary word, such as "Profound"). Rank is the order in which brands first appear in an answer. Intervals are Wilson 95% intervals on the share of answers. Gemini's source links are Google redirects, so their domain comes from the link title.</p>
+      </section>
+    </section>
+
+    <section class="tabpanel" id="panel-writeup" role="tabpanel" aria-labelledby="tab-writeup" hidden>
+      <div class="spec">
+        <nav class="spec-toc" aria-label="Write-up sections">
+          <a href="#w-why">Why I built it</a>
+          <a href="#w-what">What it measures</a>
+          <a href="#w-how">How it works</a>
+          <a href="#w-method">Method choices</a>
+          <a href="#w-learned">What I learned</a>
+          <a href="#w-next">Limits and next steps</a>
+        </nav>
+        <div class="spec-body">
+          <section id="w-why">
+            <h2>Why I built it</h2>
+            <p>Buyers increasingly ask an AI assistant for a shortlist instead of searching. If a brand isn't in that answer, it isn't on the shortlist. <strong>Generative Engine Optimization (GEO)</strong> tools measure this, and I wanted to understand the product from the inside: what is actually measurable, how noisy it is, and what a team could act on.</p>
+            <p>I built it as a builder PM would: define the question, prototype it with Claude Code in a few hours, and let the data show where the hard product problems are.</p>
+          </section>
+          <section id="w-what">
+            <h2>What it measures</h2>
+            <div class="tbl-wrap"><table class="tbl">
+              <tr><th>Metric</th><th>Definition</th><th>Why it matters</th></tr>
+              <tr><td>Visibility</td><td>Answers mentioning the brand / all answers, per platform</td><td>Is the brand on the AI's shortlist at all?</td></tr>
+              <tr><td>95% interval</td><td>Wilson interval on that share</td><td>Separates real gaps from run-to-run noise</td></tr>
+              <tr><td>Average rank</td><td>Order of first appearance among tracked brands</td><td>Being named first beats being named fifth</td></tr>
+              <tr><td>Citation share</td><td>Links to the brand's own site / all links cited</td><td>The lever a brand controls most directly</td></tr>
+              <tr><td>Run agreement</td><td>Prompt-platform pairs where every run agrees on "mentioned or not"</td><td>Shows how much a single check can mislead</td></tr>
+            </table></div>
+          </section>
+          <section id="w-how">
+            <h2>How it works</h2>
+            <div class="pipe">
+              <div><b>1. Config</b>10 buyer prompts, a focus brand, 7 competitors with aliases and domains.</div>
+              <div><b>2. Collect</b>Each prompt asked 3 times on each platform, with web search on so answers cite sources.</div>
+              <div><b>3. Analyse</b>Match mentions, rank them, map links to domains, compute shares and intervals.</div>
+              <div><b>4. Explore</b>This page: compare platforms and brands, then read the raw answers behind any number.</div>
+            </div>
+            <p style="margin-top:1rem">The collector is a small Python program with one module per platform: OpenAI's Responses API with web search, Perplexity's API, Gemini with Google Search grounding, and Claude through the Anthropic SDK with web search. Raw answers are kept, so every number on the dashboard can be traced to the text behind it.</p>
+          </section>
+          <section id="w-method">
+            <h2>Method choices</h2>
+            <ul>
+              <li><strong>Several runs per prompt.</strong> The same question can get a different answer a minute later. One run is an anecdote; three gives a rate.</li>
+              <li><strong>Intervals, not just percentages.</strong> With 30 answers per platform, a 95% interval around 40% spans roughly 25% to 58%. A 5-point weekly change at that sample size is usually noise.</li>
+              <li><strong>APIs, not the consumer apps.</strong> API answers can differ from what a signed-in user sees (personalisation, location, model version). That is a known gap, and I would validate it against a sample of real app answers.</li>
+              <li><strong>Careful name matching.</strong> Some brand names are ordinary words, so those match case-sensitively, and every match can be checked in the answer explorer.</li>
+            </ul>
+          </section>
+          <section id="w-learned">
+            <h2>What I learned building it</h2>
+            <ul>
+              <li><strong>It's a measurement problem before it's a content problem.</strong> Before telling a customer what to change, the product has to earn trust in its numbers: enough runs, honest intervals, and raw answers one click away.</li>
+              <li><strong>A mention is not a recommendation.</strong> "Unlike Brand X…" counts as a mention. Sentiment and position need their own measures, and a sentiment classifier needs its own evaluation set.</li>
+              <li><strong>Citations are the actionable layer.</strong> Visibility says where a brand stands; the cited domains say which pages and third-party sites shape the answer, which is where a team can act.</li>
+              <li><strong>The prompt set is the product's biggest assumption.</strong> Nobody publishes real AI query volumes, so which questions to track, and how to weight them, is a core product decision rather than a setting.</li>
+            </ul>
+          </section>
+          <section id="w-next">
+            <h2>Limits and next steps</h2>
+            <ul>
+              <li>Schedule daily runs and chart the trend, annotating model updates.</li>
+              <li>Add sentiment with a small hand-labelled evaluation set before trusting it.</li>
+              <li>Weight prompts by estimated importance, and track prompt sets per market and language.</li>
+              <li>Tie actions to outcomes: change a page, then compare its prompts with an untouched control set.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="pfoot">
+  <div class="wrap">
+    <span>GEO Tracker · working prototype by Aayush Mahapatra</span>
+    <a href="../../index.html#projects">More projects</a>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  initThemeToggle($('theme'));
+
+  var D, focus, sel = null, pats = {};
+
+  function pct(x) { return Math.round(x * 100) + '%'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function plat(id) { return D.platforms.filter(function (p) { return p.id === id; })[0]; }
+  function answersFor(pid, pi) { return D.answers.filter(function (a) { return a.platform === pid && (pi === undefined || a.prompt_i === pi); }); }
+
+  /* ---------- Brand matching (mirrors analyze.py) for highlighting ---------- */
+  function buildPats() {
+    D.brands.forEach(function (b) {
+      pats[b.name] = b.aliases.map(function (a) {
+        var s = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp('(?<![A-Za-z0-9])' + s + '(?![A-Za-z0-9])', b.case_sensitive ? 'g' : 'gi');
+      });
+    });
+  }
+  function highlight(text) {
+    // Answers are markdown; show them as plain text (links keep their label).
+    text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|__/g, '').replace(/^#{1,6}\s+/gm, '');
+    var spans = [];
+    Object.keys(pats).forEach(function (brand) {
+      pats[brand].forEach(function (re) {
+        re.lastIndex = 0; var m;
+        while ((m = re.exec(text))) spans.push({ s: m.index, e: m.index + m[0].length, b: brand });
+      });
+    });
+    spans.sort(function (x, y) { return x.s - y.s || (y.e - y.s) - (x.e - x.s); });
+    var out = '', at = 0;
+    spans.forEach(function (sp) {
+      if (sp.s < at) return;
+      out += esc(text.slice(at, sp.s)) + '<mark' + (sp.b === focus ? ' class="f"' : '') + '>' + esc(text.slice(sp.s, sp.e)) + '</mark>';
+      at = sp.e;
+    });
+    return out + esc(text.slice(at));
+  }
+
+  /* ---------- Derived numbers for the focus brand ---------- */
+  function citeShare(pid) {
+    var all = 0, own = 0;
+    answersFor(pid).forEach(function (a) { a.citations.forEach(function (c) { all++; if (c.brand === focus) own++; }); });
+    return { all: all, own: own, p: all ? own / all : 0 };
+  }
+  function agreement(pid) {
+    var cells = 0, agree = 0;
+    D.prompts.forEach(function (_, pi) {
+      var runs = answersFor(pid, pi); if (!runs.length) return;
+      var hits = runs.filter(function (a) { return a.mentions.indexOf(focus) >= 0; }).length;
+      cells++; if (hits === 0 || hits === runs.length) agree++;
+    });
+    return cells ? agree / cells : 0;
+  }
+  function brandAvg(b) {
+    var v = D.platforms.map(function (p) { return D.visibility[b][p.id].p; });
+    return v.reduce(function (s, x) { return s + x; }, 0) / v.length;
+  }
+
+  /* ---------- Renderers ---------- */
+  function renderFindings() {
+    var ps = D.platforms.map(function (p) { return { p: p, v: D.visibility[focus][p.id] }; })
+      .sort(function (a, b) { return b.v.p - a.v.p; });
+    var best = ps[0], worst = ps[ps.length - 1];
+    var ranked = D.brands.map(function (b) { return { b: b.name, a: brandAvg(b.name) }; }).sort(function (a, b) { return b.a - a.a; });
+    var leader = ranked[0], me = ranked.filter(function (r) { return r.b === focus; })[0];
+    var pos = ranked.indexOf(me) + 1;
+    var agr = D.platforms.map(function (p) { return agreement(p.id); });
+    var agrAvg = agr.reduce(function (s, x) { return s + x; }, 0) / agr.length;
+    var own = D.platforms.reduce(function (s, p) { var c = citeShare(p.id); s.all += c.all; s.own += c.own; return s; }, { all: 0, own: 0 });
+    var topDom = D.top_domains[0];
+    var items = [
+      ps.length === 1
+        ? 'On <b>' + esc(best.p.label) + '</b>, <b>' + esc(focus) + '</b> appears in ' + pct(best.v.p) + ' of answers (95% interval ' + pct(best.v.lo) + '–' + pct(best.v.hi) + ').'
+        : '<b>' + esc(focus) + '</b> appears most on <b>' + esc(best.p.label) + '</b>: ' + pct(best.v.p) + ' of answers (95% interval ' + pct(best.v.lo) + '–' + pct(best.v.hi) + '). Least on <b>' + esc(worst.p.label) + '</b>: ' + pct(worst.v.p) + '.',
+      leader.b === focus
+        ? '<b>' + esc(focus) + '</b> is the most-mentioned tracked brand, at ' + pct(me.a) + ' of answers on average.'
+        : 'It ranks <b>#' + pos + ' of ' + ranked.length + '</b> tracked brands on average visibility (' + pct(me.a) + '). <b>' + esc(leader.b) + '</b> leads at ' + pct(leader.a) + '.',
+      'Run agreement: in <b>' + pct(agrAvg) + '</b> of prompt-platform pairs, every run agreed on whether ' + esc(focus) + ' was mentioned. In the rest, the answer changed between runs.',
+      'Its own site drew <b>' + own.own + ' of ' + own.all + '</b> citations (' + pct(own.all ? own.own / own.all : 0) + ').' + (topDom ? ' The most-cited domain overall is <b>' + esc(topDom.domain) + '</b> (' + topDom.count + ').' : '')
+    ];
+    $('find-list').innerHTML = items.map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    $('findings').hidden = false;
+  }
+
+  function renderCards() {
+    $('cards').innerHTML = D.platforms.map(function (p) {
+      var v = D.visibility[focus][p.id], c = citeShare(p.id);
+      var tip = esc(p.label) + ': ' + v.k + ' of ' + v.n + ' answers mention ' + esc(focus) + '<br><span class=m>95% interval ' + pct(v.lo) + '–' + pct(v.hi) + '</span>';
+      return '<div class="panel card">' +
+        '<div class="lab"><span>' + esc(p.label) + '</span><span class="mono">' + esc(p.model) + '</span></div>' +
+        '<div class="val">' + pct(v.p) + '</div>' +
+        '<div class="sub">' + v.k + ' of ' + v.n + ' answers' + (p.errors ? ' · ' + p.errors + ' failed' : '') + '</div>' +
+        '<div class="ci" data-tip="' + tip.replace(/"/g, '&quot;') + '" role="img" aria-label="' + pct(v.p) + ', interval ' + pct(v.lo) + ' to ' + pct(v.hi) + '">' +
+          '<div class="track"></div><div class="fill" style="width:' + (v.p * 100) + '%"></div>' +
+          '<div class="wh" style="left:' + (v.lo * 100) + '%;width:' + Math.max(0.5, (v.hi - v.lo) * 100) + '%"></div></div>' +
+        '<div class="meta"><span>Avg rank <b>' + (v.avg_rank ? v.avg_rank.toFixed(1) : '–') + '</b></span>' +
+        '<span>Own-site citations <b>' + pct(c.p) + '</b></span><span>Runs agree <b>' + pct(agreement(p.id)) + '</b></span></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function renderLeaderboard() {
+    var rows = D.brands.map(function (b) { return { b: b.name, a: brandAvg(b.name) }; }).sort(function (x, y) { return y.a - x.a; });
+    var multi = D.platforms.length > 1;  // with one platform the average just repeats it
+    var head = '<tr><th>Brand</th>' + D.platforms.map(function (p) { return '<th>' + esc(p.label) + '</th>'; }).join('') + (multi ? '<th>Average</th>' : '') + '</tr>';
+    function cell(v, label) {
+      return '<td><div class="cell" data-tip="' + label + '"><span class="num">' + pct(v) + '</span><span class="t"><span class="b" style="display:block;width:' + Math.max(v * 100, 1) + '%"></span></span></div></td>';
+    }
+    $('lb').innerHTML = head + rows.map(function (r) {
+      return '<tr data-brand="' + esc(r.b) + '"' + (r.b === focus ? ' class="is-focus"' : '') + ' tabindex="0">' +
+        '<td>' + esc(r.b) + '</td>' +
+        D.platforms.map(function (p) {
+          var v = D.visibility[r.b][p.id];
+          return cell(v.p, esc(r.b) + ' on ' + esc(p.label) + ': ' + v.k + ' of ' + v.n + '<br><span class=m>avg rank ' + (v.avg_rank ? v.avg_rank.toFixed(1) : '–') + '</span>');
+        }).join('') + (multi ? cell(r.a, esc(r.b) + ': ' + pct(r.a) + ' average across platforms') : '') + '</tr>';
+    }).join('');
+  }
+
+  function renderMatrix() {
+    var head = '<tr><th>Prompt</th>' + D.platforms.map(function (p) { return '<th>' + esc(p.label) + '</th>'; }).join('') + '</tr>';
+    $('mx').innerHTML = head + D.prompts.map(function (q, pi) {
+      return '<tr><td class="q"><span>' + (pi + 1) + '</span>' + esc(q) + '</td>' + D.platforms.map(function (p) {
+        var runs = answersFor(p.id, pi), dots = '', hits = 0;
+        for (var r = 0; r < D.runs_per_prompt; r++) {
+          var a = runs.filter(function (x) { return x.rep === r; })[0];
+          var on = a && a.mentions.indexOf(focus) >= 0; if (on) hits++;
+          dots += '<i class="dot ' + (!a ? 'err' : on ? 'on' : 'off') + '"></i>';
+        }
+        var pressed = sel && sel.pid === p.id && sel.pi === pi;
+        return '<td><button class="dots" type="button" data-pid="' + p.id + '" data-pi="' + pi + '" aria-pressed="' + pressed + '" ' +
+          'aria-label="Prompt ' + (pi + 1) + ' on ' + esc(p.label) + ': mentioned in ' + hits + ' of ' + runs.length + ' runs">' + dots + '</button></td>';
+      }).join('') + '</tr>';
+    }).join('');
+  }
+
+  function renderExplorer() {
+    if (!sel) { $('ex').innerHTML = '<p class="muted" style="margin:0">Select a cell above to read the answers.</p>'; return; }
+    var p = plat(sel.pid), runs = answersFor(sel.pid, sel.pi).sort(function (a, b) { return a.rep - b.rep; });
+    $('ex').innerHTML = '<div class="ex-h"><h3>' + esc(D.prompts[sel.pi]) + '</h3><span class="pill info">' + esc(p.label) + ' · ' + esc(p.model) + '</span></div>' +
+      '<div class="runs">' + (runs.length ? runs.map(function (a) {
+        var chips = a.mentions.length ? a.mentions.map(function (b, i) {
+          return '<span class="pill' + (b === focus ? ' info' : '') + '">' + (i + 1) + '. ' + esc(b) + '</span>';
+        }).join('') : '<span class="pill">No tracked brand</span>';
+        var src = a.citations.map(function (c) {
+          return '<a href="' + esc(c.url) + '" target="_blank" rel="noopener"' + (c.brand === focus ? ' class="f"' : '') + '>' + esc(c.domain) + '</a>';
+        }).join('');
+        return '<div class="run"><div class="run-h"><span class="mono">Run ' + (a.rep + 1) + '</span>' + chips + '</div>' +
+          '<div class="txt">' + highlight(a.text) + (a.truncated ? '…' : '') + '</div>' +
+          '<div class="src">' + (src || '<span>No sources cited</span>') + '</div></div>';
+      }).join('') : '<p class="muted">Every run failed for this cell.</p>') + '</div>';
+  }
+
+  function renderDomains() {
+    var max = D.top_domains.length ? D.top_domains[0].count : 1;
+    $('doms').innerHTML = D.top_domains.map(function (d) {
+      var f = d.brand === focus;
+      return '<div class="dom"><span class="n">' + esc(d.domain) + (d.brand ? '<small>' + esc(d.brand) + '</small>' : '') + '</span>' +
+        '<span class="r"><span class="b' + (f ? ' f' : '') + '" style="width:' + (d.count / max * 85) + '%" data-tip="' + esc(d.domain) + ': ' + d.count + ' citations"></span><span class="c">' + d.count + '</span></span></div>';
+    }).join('') || '<p class="muted">No sources were cited.</p>';
+  }
+
+  function render() {
+    renderFindings(); renderCards(); renderLeaderboard(); renderMatrix(); renderExplorer(); renderDomains();
+    $('focus').value = focus;
+  }
+
+  /* ---------- Interaction ---------- */
+  function setFocus(b) { focus = b; render(); }
+  $('focus').addEventListener('change', function (e) { setFocus(e.target.value); });
+  $('lb').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-brand]'); if (tr) setFocus(tr.getAttribute('data-brand')); });
+  $('lb').addEventListener('keydown', function (e) {
+    var tr = e.target.closest('tr[data-brand]');
+    if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setFocus(tr.getAttribute('data-brand')); }
+  });
+  $('mx').addEventListener('click', function (e) {
+    var b = e.target.closest('.dots'); if (!b) return;
+    sel = { pid: b.getAttribute('data-pid'), pi: +b.getAttribute('data-pi') };
+    renderMatrix(); renderExplorer();
+  });
+
+  var tip = $('tip');
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) { tip.classList.remove('on'); return; }
+    tip.innerHTML = t.getAttribute('data-tip');
+    var x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    var y = e.clientY + 16 + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 12 : e.clientY + 16;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on');
+  });
+
+  /* ---------- Tabs ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  function selectTab(name) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-tab') === name;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      $('panel-' + t.getAttribute('data-tab')).hidden = !on;
+    });
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () {
+      var n = t.getAttribute('data-tab'); selectTab(n);
+      try { history.replaceState(null, '', '#' + n); } catch (e) {}
+    });
+    t.addEventListener('keydown', function (e) {
+      var j = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : null;
+      if (j === null) return;
+      e.preventDefault(); tabs[j].click(); tabs[j].focus();
+    });
+  });
+  if (location.hash === '#writeup' || location.hash.indexOf('#w-') === 0) selectTab('writeup');
+
+  /* ---------- Load ---------- */
+  fetch('data.json').then(function (r) { return r.json(); }).then(function (d) {
+    D = d; focus = d.focus; buildPats();
+    $('focus').innerHTML = d.brands.map(function (b) { return '<option>' + esc(b.name) + '</option>'; }).join('');
+    var n = d.answers.length;
+    $('scope').textContent = d.prompts.length + ' prompts · ' + d.platforms.map(function (p) { return p.label; }).join(', ') + ' · ' + d.runs_per_prompt + ' runs each · ' + n + ' answers · ' + (d.demo ? 'sample data' : 'collected ' + d.collected);
+    $('f-data').textContent = d.demo ? 'sample (synthetic)' : n + ' real answers, ' + d.collected;
+    $('demo').hidden = !d.demo;
+    // Open on a cell where the focus brand is missing in at least one run: the interesting case.
+    D.prompts.some(function (_, pi) {
+      return D.platforms.some(function (p) {
+        var runs = answersFor(p.id, pi);
+        if (runs.length && runs.some(function (a) { return a.mentions.indexOf(focus) < 0; })) { sel = { pid: p.id, pi: pi }; return true; }
+        return false;
+      });
+    });
+    render();
+  }).catch(function () {
+    $('scope').textContent = 'Could not load data.json. Serve this folder over http.';
+  });
+})();
+</script>
+</body>
+</html>

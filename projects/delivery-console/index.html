@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Delivery Console · Aayush Mahapatra</title>
+<meta name="description" content="Delivery Console: a concept B2B onboarding and operations console for taking infrastructure clients from kickoff to live validators. Interactive prototype and product spec by Aayush Mahapatra.">
+<meta name="theme-color" content="#07121A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../../assets/base.css">
+<script src="../../assets/theme.js"></script>
+<style>
+/* Page-specific styles for the Delivery Console concept. Uses shared tokens only. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tnum { font-variant-numeric: tabular-nums; }
+@media (max-width: 440px) { .brand .brand-name { display: none; } }
+[role="tabpanel"] { margin-top: 1.5rem; }
+[role="tabpanel"][hidden] { display: none; }
+.tab:focus-visible { outline-offset: 1px; }
+
+/* Console window */
+.console { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+.con-bar { display: flex; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.con-bar > i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.con-bar .path { margin-left: 0.5rem; font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.con-bar .sample-note { flex: none; }
+.con-body { padding: clamp(0.9rem, 2.4vw, 1.4rem); display: grid; gap: 1.1rem; min-width: 0; }
+
+/* KPI row */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+@media (min-width: 640px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.kpi { min-width: 0; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); display: grid; gap: 0.15rem; position: relative; overflow: hidden; }
+.kpi::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--kc, var(--line)); }
+.kpi .k-label { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .k-val { font-family: var(--f-display); font-size: clamp(1.45rem, 2.6vw, 1.8rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi .k-val small { font-size: 0.55em; font-weight: 500; color: var(--muted); margin-left: 0.15rem; letter-spacing: 0; }
+.kpi .k-sub { font-size: 0.76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi.k-risk { --kc: var(--warm); }
+.kpi.k-risk .k-val { color: var(--warm); }
+.kpi.k-good { --kc: var(--ok); }
+.kpi.k-info { --kc: var(--accent); }
+.kpi.flash { animation: flash .9s ease; }
+@keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); } 100% { background: var(--panel-2); } }
+
+/* Toolbar */
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+.toolbar .search { position: relative; flex: 1 1 14rem; min-width: 0; }
+.toolbar .search svg { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
+.toolbar .search .input { padding-left: 2.1rem; }
+.toolbar .input, .toolbar .select { padding: 0.5rem 0.7rem; font-size: 0.86rem; border-radius: 9px; }
+.toolbar .select { width: auto; flex: 1 1 9rem; min-width: 0; max-width: 12rem; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); flex: none; }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 0.8rem; padding: 0.38rem 0.7rem; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
+.seg button svg { width: 14px; height: 14px; }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.result-line { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Board */
+.board-scroll { overflow-x: auto; margin-inline: -0.25rem; padding: 0.25rem 0.25rem 0.6rem; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(232px, 1fr)); gap: 0.7rem; }
+.col { scroll-snap-align: start; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 0.55rem; display: flex; flex-direction: column; gap: 0.5rem; min-height: 14rem; min-width: 0; }
+.col-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.2rem 0.35rem 0.35rem; }
+.col-head h3 { font-family: var(--f-mono); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; display: inline-flex; align-items: center; gap: 0.45rem; color: var(--ink); }
+.col-head h3 .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.col-head .tgt { font-family: var(--f-mono); font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
+.stage-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sc, var(--muted)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc, var(--muted)) 20%, transparent); }
+.col-empty { border: 1px dashed var(--line); border-radius: 10px; padding: 1rem; text-align: center; font-size: 0.8rem; color: var(--muted); }
+
+.card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.75rem 0.65rem; display: grid; gap: 0.55rem; transition: border-color .15s, transform .15s, box-shadow .15s; min-width: 0; }
+.card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); transform: translateY(-1px); box-shadow: 0 10px 24px -16px var(--glow-a); }
+.card:has(.open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.st-blocked { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.card .open { background: none; border: 0; padding: 0; color: var(--ink); font-weight: 600; font-size: 0.92rem; text-align: left; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .open::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.card .open:focus-visible { outline: none; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; }
+.row.start { justify-content: flex-start; }
+.ntag { font-family: var(--f-mono); font-size: 0.66rem; color: var(--muted); border: 1px solid var(--line); background: var(--panel-2); padding: 0.1rem 0.4rem; border-radius: 6px; white-space: nowrap; }
+.days { font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--mc, var(--ok)); }
+.card .blk { font-size: 0.74rem; color: var(--bad); line-height: 1.35; }
+.avatar { --c: var(--accent); width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-mono); font-size: 0.6rem; font-weight: 500; color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.avatar.lg { width: 30px; height: 30px; font-size: 0.68rem; }
+.pill .d { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Table view */
+.tbl.wide { min-width: 48rem; }
+.tbl tbody tr { cursor: pointer; transition: background .12s; }
+.tbl tbody tr:hover { background: var(--panel-2); }
+.tbl td { vertical-align: middle; }
+.tbl td .open { background: none; border: 0; padding: 0; color: var(--ink); font-weight: 600; cursor: pointer; text-align: left; }
+.tbl td .open:hover { color: var(--accent); }
+.th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; }
+.th-sort svg { width: 10px; height: 10px; opacity: 0.35; }
+th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color: var(--ink); }
+th[aria-sort="ascending"] .th-sort svg, th[aria-sort="descending"] .th-sort svg { opacity: 1; }
+th[aria-sort="descending"] .th-sort svg { transform: rotate(180deg); }
+.owner-cell { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
+
+/* Drawer */
+.scrim { position: fixed; inset: 0; z-index: 80; background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 90; width: min(460px, 100vw); display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow); transform: translateX(104%); visibility: hidden; transition: transform .26s cubic-bezier(.2,.8,.2,1), visibility 0s linear .26s; }
+.drawer.on { transform: none; visibility: visible; transition: transform .26s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+@media (max-width: 600px) { .drawer { width: 100vw; border-left: 0; } }
+.d-head { padding: calc(0.9rem + env(safe-area-inset-top, 0px)) max(1.1rem, env(safe-area-inset-right, 0px)) 0.9rem 1.1rem; border-bottom: 1px solid var(--line); display: grid; gap: 0.6rem; background: var(--panel-2); }
+.d-head .row { align-items: flex-start; }
+.d-title { min-width: 0; }
+.d-title h2 { margin: 0.15rem 0 0; font-size: 1.45rem; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+.d-title h2:focus { outline: none; }
+.d-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem max(1.1rem, env(safe-area-inset-right, 0px)) calc(1.5rem + env(safe-area-inset-bottom, 0px)) 1.1rem; display: grid; gap: 1.35rem; align-content: start; }
+.d-sec { display: grid; gap: 0.6rem; min-width: 0; }
+.d-sec > h3 { margin: 0; font-family: var(--f-mono); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; gap: 0.5rem; }
+.d-sec > h3 span { letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0; }
+.meta div { border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.7rem; min-width: 0; background: var(--bg-2); }
+.meta dt { font-family: var(--f-mono); font-size: 0.64rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.meta dd { margin: 0.1rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 0.4rem; min-width: 0; overflow-wrap: anywhere; }
+.blocker { border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); border-radius: 10px; padding: 0.7rem 0.8rem; display: grid; gap: 0.5rem; font-size: 0.86rem; }
+.blocker b { color: var(--bad); font-family: var(--f-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.steps li { display: grid; gap: 0.35rem; font-family: var(--f-mono); font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; min-width: 0; }
+.steps li::before { content: ""; height: 4px; border-radius: 2px; background: var(--line); }
+.steps li.done::before { background: var(--ok); }
+.steps li.cur::before { background: var(--accent); box-shadow: 0 0 10px var(--glow-a); }
+.steps li.cur { color: var(--ink); }
+.steps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.check { display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; font-size: 0.88rem; line-height: 1.4; background: var(--bg-2); transition: border-color .15s; }
+.check:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.check input { margin: 0.12rem 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); cursor: pointer; }
+.check input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check input:focus-visible { outline: none; }
+.advance { display: grid; gap: 0.45rem; }
+.advance .hint { font-size: 0.78rem; color: var(--muted); margin: 0; }
+.advance .btn { width: 100%; }
+.spark { border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); padding: 0.6rem 0.6rem 0.3rem; }
+.spark svg { display: block; width: 100%; height: auto; }
+.spark .sp-axis { fill: var(--muted); font-family: var(--f-mono); font-size: 9px; }
+.spark .sp-grid { stroke: var(--line); stroke-width: 1; }
+.spark .sp-ref { stroke: var(--warm); stroke-width: 1; stroke-dasharray: 4 3; }
+.spark .sp-ref-label { fill: var(--warm); font-family: var(--f-mono); font-size: 9px; }
+.spark .sp-line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark .sp-area { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: none; }
+.spark .sp-dip { fill: var(--bad); }
+.spark-empty { border: 1px dashed var(--line); border-radius: 10px; padding: 1rem; font-size: 0.84rem; color: var(--muted); }
+.spark-stats { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); }
+.spark-stats b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.timeline li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0.65rem; position: relative; padding-bottom: 0.9rem; }
+.timeline li:not(:last-child)::before { content: ""; position: absolute; left: 14.5px; top: 32px; bottom: 2px; width: 1px; background: var(--line); }
+.timeline .tl-meta { font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); }
+.timeline .tl-text { font-size: 0.86rem; line-height: 1.45; overflow-wrap: anywhere; }
+.timeline .sys .avatar { --c: var(--muted); }
+
+/* Spec extras */
+.spec-callout { margin-top: 0; display: flex; gap: 0.75rem; align-items: flex-start; }
+.spec-callout svg { width: 18px; height: 18px; flex: none; margin-top: 0.2rem; color: var(--accent); }
+.spec-callout p { margin: 0; color: var(--ink); }
+.spec-body h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; letter-spacing: -0.01em; }
+.spec-body ol { padding-left: 1.2rem; display: grid; gap: 0.5rem; margin: 0; }
+.spec-body ol li::marker { color: var(--accent); font-family: var(--f-mono); font-size: 0.85em; }
+.spec-body section { scroll-margin-top: 5.5rem; min-width: 0; }
+.spec-body .tbl-wrap { margin-top: 0.85rem; }
+.spec-body .tbl td strong { color: var(--ink); }
+.users { display: grid; gap: 0.75rem; grid-template-columns: 1fr; margin-top: 0.85rem; }
+@media (min-width: 640px) { .users { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.user-card { padding: 1rem 1.1rem; min-width: 0; }
+.user-card h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.user-card .job { margin: 0; font-size: 0.9rem; }
+.user-card .pain { margin: 0.5rem 0 0; font-size: 0.85rem; }
+.goals { display: grid; gap: 0.75rem; grid-template-columns: 1fr; margin-top: 0.85rem; }
+@media (min-width: 640px) { .goals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.goals .panel { padding: 1rem 1.1rem; min-width: 0; }
+.goals h3 { margin: 0 0 0.6rem; font-size: 1rem; }
+.formula { font-family: var(--f-mono); font-size: 0.82rem; line-height: 1.7; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; overflow-x: auto; white-space: pre; color: var(--ink); margin: 0.85rem 0 0; max-width: 46rem; }
+.flow { list-style: none; padding: 0; margin: 0.85rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.flow li { font-family: var(--f-mono); font-size: 0.75rem; padding: 0.3rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--ink); }
+.flow li.arrow { border: 0; background: none; padding: 0; color: var(--muted); }
+.phases { list-style: none; padding: 0; margin: 0.85rem 0 0; display: grid; gap: 0.6rem; }
+.phases li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); max-width: none; }
+.phases .when { font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent); padding-top: 0.15rem; }
+.phases b { color: var(--ink); display: block; margin-bottom: 0.15rem; }
+@media (max-width: 520px) { .phases li { grid-template-columns: 1fr; gap: 0.25rem; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover { transform: none; }
+  .drawer, .scrim { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<nav class="pnav" aria-label="Page">
+  <div class="wrap">
+    <a class="back" href="../../index.html#projects">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Back to portfolio
+    </a>
+    <div class="nav-right">
+      <a class="brand" href="../../index.html" aria-label="Aayush Mahapatra, home"><span class="mark" aria-hidden="true">AM</span><span class="brand-name">Aayush Mahapatra</span></a>
+      <button class="icon-btn" id="theme" type="button"></button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <header class="phero">
+    <div class="wrap">
+      <span class="concept">Concept project · Prototype + spec</span>
+      <h1>Delivery Console</h1>
+      <p class="lede">The tool I would build to run B2B infrastructure delivery: one place to take protocol clients from kickoff to live validators, see risk before a date slips, and keep every client healthy after launch.</p>
+      <div class="facts-row">
+        <span><b>Role:</b> Product lead (concept)</span>
+        <span><b>Type:</b> Interactive prototype + product spec</span>
+        <span><b>Grew out of:</b> NodeOps client delivery</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Project views">
+        <button class="tab" type="button" role="tab" id="tab-prototype" aria-controls="prototype" aria-selected="true">Prototype</button>
+        <button class="tab" type="button" role="tab" id="tab-spec" aria-controls="spec" aria-selected="false" tabindex="-1">Product spec</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- Prototype -->
+    <section id="prototype" role="tabpanel" aria-labelledby="tab-prototype" tabindex="0">
+      <div class="console">
+        <div class="con-bar">
+          <i></i><i></i><i></i>
+          <span class="path">delivery-console / pipeline</span>
+          <span class="sample-note">Sample data · prototype</span>
+        </div>
+        <div class="con-body">
+          <div class="kpis" id="kpis" aria-live="polite"></div>
+
+          <div class="toolbar" role="search">
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <label class="sr-only" for="q">Search clients</label>
+              <input class="input" id="q" type="search" placeholder="Search client, network or owner" autocomplete="off">
+            </div>
+            <label class="sr-only" for="f-owner">Filter by owner</label>
+            <select class="select" id="f-owner"></select>
+            <label class="sr-only" for="f-status">Filter by status</label>
+            <select class="select" id="f-status">
+              <option value="all">All statuses</option>
+              <option value="ok">On track</option>
+              <option value="risk">At risk</option>
+              <option value="blocked">Blocked</option>
+            </select>
+            <div class="seg" role="group" aria-label="View">
+              <button type="button" id="v-board" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Board</button>
+              <button type="button" id="v-table" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Table</button>
+            </div>
+          </div>
+          <div class="result-line"><span id="result-count" aria-live="polite"></span><span>KPIs cover the whole fleet · <button type="button" class="linkish" id="reset">Reset demo</button></span></div>
+
+          <div id="view-board" class="board-scroll" tabindex="0" aria-label="Pipeline board, scrolls horizontally">
+            <div class="board" id="board"></div>
+          </div>
+          <div id="view-table" hidden>
+            <div class="tbl-wrap">
+              <table class="tbl wide" id="table">
+                <caption class="sr-only">Clients, sortable by column</caption>
+                <thead><tr id="thead-row"></tr></thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="sample-note" style="margin-top:0.85rem">Sample data · prototype. Networks, team members and figures are fictional. Click any client to open its drawer, tick checklist items and advance stages; KPIs update live.</p>
+    </section>
+
+    <!-- Spec -->
+    <section id="spec" role="tabpanel" aria-labelledby="tab-spec" tabindex="0" hidden>
+      <div class="spec">
+        <nav class="spec-toc" aria-label="Spec contents">
+          <a href="#s-summary">Summary</a>
+          <a href="#s-problem">Problem</a>
+          <a href="#s-users">Users &amp; jobs</a>
+          <a href="#s-goals">Goals &amp; non-goals</a>
+          <a href="#s-workflows">Core workflows</a>
+          <a href="#s-reqs">Requirements</a>
+          <a href="#s-metrics">Success metrics</a>
+          <a href="#s-sla">Alerts &amp; SLA design</a>
+          <a href="#s-build">Build vs buy</a>
+          <a href="#s-rollout">Rollout plan</a>
+          <a href="#s-questions">Open questions</a>
+        </nav>
+        <div class="spec-body">
+          <div class="callout spec-callout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+            <p>Concept project. Grows out of leading delivery for 20+ infrastructure clients at NodeOps. Prototype uses fictional sample data; metrics are targets, not results.</p>
+          </div>
+
+          <section id="s-summary">
+            <h2>Summary</h2>
+            <p>Delivery Console is an internal tool for a small delivery team that onboards B2B protocol clients and runs validator infrastructure for them. It gives every client one record that moves through five stages, <strong>Kickoff, Requirements, Configuration, Deployment and Live</strong>, with a checklist per stage, a target duration per stage, and a status the system computes rather than one someone types.</p>
+            <p>After launch the same record carries the client's node health, so the team, client-facing PMs and leadership look at one screen instead of reconciling chats, spreadsheets and dashboards. The bet: if state is in one place and risk is computed early, more clients go live inside a week and fewer dates slip silently.</p>
+          </section>
+
+          <section id="s-problem">
+            <h2>Problem</h2>
+            <p>These are hypotheses drawn from running delivery for 20+ clients with a team of five. They need validating with the team before build.</p>
+            <ul>
+              <li><strong>Onboarding state lives across chats and spreadsheets.</strong> Each client has its own channel, a tracker row and engineering notes. Answering "where is client X?" means asking a person.</li>
+              <li><strong>Handoffs between client-facing and engineering get missed.</strong> A client sends keys or an address in chat; the engineer who needs it is not in that thread. Work waits without anyone deciding it should.</li>
+              <li><strong>Leadership cannot see risk early.</strong> Status is reported as "on track" until a date is missed. There is no shared definition of at risk, so it depends on who you ask.</li>
+              <li><strong>Post-launch health is disconnected from the client record.</strong> Uptime sits in monitoring tools, so client conversations and reviews start without the numbers in front of the PM.</li>
+            </ul>
+          </section>
+
+          <section id="s-users">
+            <h2>Users &amp; jobs</h2>
+            <div class="users">
+              <div class="panel user-card">
+                <h3>Delivery lead</h3>
+                <p class="job muted">Keep every client moving and the team's load balanced.</p>
+                <p class="pain muted">Needs: one board, at-risk first, owner filter for standups, a reliable count of who is blocked on what.</p>
+              </div>
+              <div class="panel user-card">
+                <h3>Infra engineer</h3>
+                <p class="job muted">Provision, configure and deploy nodes without chasing inputs.</p>
+                <p class="pain muted">Needs: a checklist that says exactly what is ready, client inputs attached to the record, alerts that route to the right person.</p>
+              </div>
+              <div class="panel user-card">
+                <h3>Client-facing PM</h3>
+                <p class="job muted">Give clients accurate dates and answers without pinging engineering.</p>
+                <p class="pain muted">Needs: current stage, days left against target, recent notes and uptime, all in one drawer.</p>
+              </div>
+              <div class="panel user-card">
+                <h3>Leadership</h3>
+                <p class="job muted">Know which clients need attention this week and whether delivery is getting faster.</p>
+                <p class="pain muted">Needs: a KPI row they trust, an at-risk list with reasons, a trend of kickoff-to-live time.</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="s-goals">
+            <h2>Goals &amp; non-goals</h2>
+            <div class="goals">
+              <div class="panel">
+                <h3>Goals</h3>
+                <ul>
+                  <li>One record per client from kickoff through live operations.</li>
+                  <li>Status computed from stage targets and checklist progress, not typed.</li>
+                  <li>Risk visible at least a day before a stage target is missed.</li>
+                  <li>Post-launch uptime shown on the same record as the delivery history.</li>
+                  <li>Stage advances gated by checklists so handoffs cannot skip steps.</li>
+                </ul>
+              </div>
+              <div class="panel">
+                <h3>Non-goals (v1)</h3>
+                <ul>
+                  <li>Replacing the monitoring stack. The console reads uptime; it does not collect it.</li>
+                  <li>A client-facing portal. Clients keep their channels for now.</li>
+                  <li>Billing, contracts or CRM. Commercials are a single checklist item.</li>
+                  <li>Automated provisioning. Engineers deploy with their existing tooling.</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section id="s-workflows">
+            <h2>Core workflows</h2>
+            <ul class="flow" aria-label="Stage flow with targets">
+              <li>Kickoff 1d</li><li class="arrow" aria-hidden="true">→</li>
+              <li>Requirements 2d</li><li class="arrow" aria-hidden="true">→</li>
+              <li>Configuration 2d</li><li class="arrow" aria-hidden="true">→</li>
+              <li>Deployment 2d</li><li class="arrow" aria-hidden="true">→</li>
+              <li>Live</li>
+            </ul>
+            <ol style="margin-top:1rem">
+              <li><strong>Kickoff to live.</strong> The lead creates a client from a template, assigns an owner and sets the network type. Each stage loads its checklist. When every item is ticked the owner advances the client; the move is logged on the timeline.</li>
+              <li><strong>Daily standup.</strong> The lead filters the board by owner and sorts the table by status. Each person speaks to their at-risk and blocked cards only.</li>
+              <li><strong>Blocker handling.</strong> Anyone can flag a blocker with a reason and who it waits on (client or internal). The card turns Blocked and the reason shows on the board. Clearing it writes a timeline entry.</li>
+              <li><strong>Post-launch health.</strong> Live clients show 30-day uptime against the 99% line. A dip below target moves the client to At risk so it appears in the same review as onboarding risk.</li>
+              <li><strong>Weekly leadership review.</strong> Leadership reads the KPI row and the at-risk list. No separate status deck.</li>
+            </ol>
+          </section>
+
+          <section id="s-reqs">
+            <h2>Requirements</h2>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">ID</th><th scope="col">Requirement</th><th scope="col">Priority</th></tr></thead>
+                <tbody>
+                  <tr><td>R1</td><td>Client record with stage, owner, network type, days in stage and days since kickoff.</td><td><span class="pill info">Must</span></td></tr>
+                  <tr><td>R2</td><td>Kanban board by stage, with owner and status filters and search.</td><td><span class="pill info">Must</span></td></tr>
+                  <tr><td>R3</td><td>Per-stage checklist templates; advancing requires a complete checklist.</td><td><span class="pill info">Must</span></td></tr>
+                  <tr><td>R4</td><td>Computed status (On track, At risk, Blocked) using the rules in Alerts &amp; SLA design.</td><td><span class="pill info">Must</span></td></tr>
+                  <tr><td>R5</td><td>Timeline of stage moves, blockers and notes on every client.</td><td><span class="pill info">Must</span></td></tr>
+                  <tr><td>R6</td><td>KPI row: active clients, in onboarding, median days to live, fleet uptime, at-risk count.</td><td><span class="pill info">Must</span></td></tr>
+                  <tr><td>R7</td><td>30-day uptime per live client, read from the existing monitoring stack.</td><td><span class="pill">Should</span></td></tr>
+                  <tr><td>R8</td><td>Daily digest to each owner of their at-risk and blocked clients.</td><td><span class="pill">Should</span></td></tr>
+                  <tr><td>R9</td><td>Sortable table view and CSV export for reviews.</td><td><span class="pill">Should</span></td></tr>
+                  <tr><td>R10</td><td>Checklist templates that vary by network type.</td><td><span class="pill">Should</span></td></tr>
+                  <tr><td>R11</td><td>Read-only status link a client can open.</td><td><span class="pill">Could</span></td></tr>
+                  <tr><td>R12</td><td>Capacity view: active clients and at-risk load per owner.</td><td><span class="pill">Could</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-metrics">
+            <h2>Success metrics</h2>
+            <p>All of these are <strong>targets</strong>, not results. Baselines would be measured in the first two weeks of rollout, before the console changes how the team works.</p>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Why</th></tr></thead>
+                <tbody>
+                  <tr><td>Median kickoff-to-live</td><td class="tnum">≤ 7 days</td><td>The fastest launches already took about a week. The goal is to make that the median, not the best case.</td></tr>
+                  <tr><td>Missed stage dates flagged early</td><td class="tnum">≥ 80% flagged At risk 1+ day before the miss</td><td>Tests whether the at-risk rule is a real early warning or just noise after the fact.</td></tr>
+                  <tr><td>Fleet uptime (30-day, node-weighted)</td><td class="tnum">≥ 99%</td><td>The bar the team held across every node. The console must make a dip visible the same day.</td></tr>
+                  <tr><td>Time to answer "where is client X?"</td><td class="tnum">&lt; 30 seconds</td><td>Anyone on the team, without asking in chat. The core promise of one record.</td></tr>
+                  <tr><td>Stage advances with open checklist items</td><td class="tnum">0</td><td>Proxy for missed handoffs. Enforced by the product, tracked to catch workarounds.</td></tr>
+                  <tr><td>Adoption</td><td class="tnum">100% of active clients by week 4</td><td>A tracker that holds some clients recreates the spreadsheet problem.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-sla">
+            <h2>Alerts &amp; SLA design</h2>
+            <p>Status is computed, never typed. The rule projects whether the stage will finish inside its target, so a card turns amber while there is still time to act.</p>
+            <pre class="formula">remaining  = open checklist items in current stage
+projected  = days_in_stage + remaining × 0.25 days
+status     = Blocked   if an open blocker exists
+           = At risk   if projected &gt; stage target
+           = On track  otherwise
+
+Live stage: At risk if 30-day uptime &lt; 99%</pre>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Stage</th><th scope="col">Target</th><th scope="col">Typical reason for risk</th><th scope="col">Alert goes to</th></tr></thead>
+                <tbody>
+                  <tr><td>Kickoff</td><td class="tnum">1 day</td><td>Client contacts or docs not shared</td><td>Owner (daily digest)</td></tr>
+                  <tr><td>Requirements</td><td class="tnum">2 days</td><td>Key management model undecided</td><td>Owner, then lead after 24h</td></tr>
+                  <tr><td>Configuration</td><td class="tnum">2 days</td><td>Waiting on client keys or addresses</td><td>Owner and client-facing PM</td></tr>
+                  <tr><td>Deployment</td><td class="tnum">2 days</td><td>Registration or staking pending on chain</td><td>Owner and lead</td></tr>
+                  <tr><td>Live</td><td class="tnum">≥ 99% uptime</td><td>Incident or missed upgrade</td><td>Infra on-call and client-facing PM</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <ul style="margin-top:1rem">
+              <li><strong>Digest over pings.</strong> At-risk goes into a daily owner digest. Only Blocked for more than 24 hours and live uptime dips page a person, to avoid training the team to ignore alerts.</li>
+              <li><strong>The 0.25 day per item estimate is a starting point.</strong> It should be fitted per stage from real stage durations after a month of data.</li>
+              <li><strong>Targets sum to 7 days</strong>, so a client on track at every stage lands on the kickoff-to-live target.</li>
+            </ul>
+          </section>
+
+          <section id="s-build">
+            <h2>Build vs buy</h2>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Option</th><th scope="col">Strengths</th><th scope="col">Gaps for this job</th></tr></thead>
+                <tbody>
+                  <tr><td>Linear</td><td>Fast, great keyboard UX, workflows and templates out of the box.</td><td>Issue-shaped, not client-shaped. No computed SLA status or uptime on the record.</td></tr>
+                  <tr><td>Jira</td><td>Flexible workflows, SLA plugins, mature permissions.</td><td>Heavy for a team of five. Configuration cost is high and adoption usually suffers.</td></tr>
+                  <tr><td>Notion or sheets</td><td>Zero setup, everyone already uses them.</td><td>This is today's problem. No enforcement, no computed status, drifts within weeks.</td></tr>
+                  <tr><td>Purpose-built</td><td>Client-shaped records, computed risk, uptime next to delivery history.</td><td>Build and maintenance cost. Must earn its place against tools people already know.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="margin-top:1rem"><strong>Recommendation:</strong> validate the stage model in an existing tool first. Run three clients through templated stages and checklists in Linear or a structured sheet for two weeks. If the stage definitions hold and the gaps are the ones listed (computed risk, uptime on the record), build the thin purpose-built layer. If they do not hold, the cheap test saved a build.</p>
+          </section>
+
+          <section id="s-rollout">
+            <h2>Rollout plan</h2>
+            <ol class="phases">
+              <li><span class="when">Weeks 1-2</span><div><b>Validate the model</b>Interview the team, agree stage names, targets and checklists. Run three clients in an existing tool. Measure baselines.</div></li>
+              <li><span class="when">Weeks 3-6</span><div><b>MVP for the delivery team</b>Board, drawer, checklists, computed status, timeline. Migrate every active client. Use it in standup daily.</div></li>
+              <li><span class="when">Weeks 7-9</span><div><b>Health and digests</b>Read uptime from the monitoring stack, add live-stage risk and the daily owner digest.</div></li>
+              <li><span class="when">Week 10+</span><div><b>Leadership and clients</b>Weekly review from the KPI row. Decide on a read-only client status link based on demand.</div></li>
+            </ol>
+            <p style="margin-top:1rem"><strong>Continue or stop:</strong> if by week 6 the team still answers "where is client X?" in chat, or fewer than all active clients are in the console, stop and fix adoption before adding features.</p>
+          </section>
+
+          <section id="s-questions">
+            <h2>Open questions</h2>
+            <ul>
+              <li>Should stage templates vary by network type (restaking, DVT, rollup), or is one template with optional items enough?</li>
+              <li>What counts as uptime for a validator: node liveness, attestation or signing rate, or both? Clients may define it differently.</li>
+              <li>Should "days in stage" pause while blocked on the client, so the team is not flagged for waiting?</li>
+              <li>How much should clients see? A status link builds trust but also exposes internal targets.</li>
+              <li>Where do notes live: in the console, or linked from chat so the team does not have to change habits?</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="scrim" id="scrim" aria-hidden="true"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-name" aria-hidden="true"></aside>
+<div class="sr-only" id="announce" aria-live="assertive"></div>
+
+<footer class="pfoot">
+  <div class="wrap">
+    <span>© 2026 Aayush Mahapatra</span>
+    <a href="../../index.html#projects">Back to portfolio</a>
+  </div>
+</footer>
+
+<script>
+'use strict';
+/* ---------- Model: pure data and calculations (no DOM) ---------- */
+var STAGES = [
+  { key: 'kickoff', name: 'Kickoff', target: 1, color: 'var(--muted)', checklist: ['Kickoff call held', 'Client contacts and channel set up', 'Network docs and specs received', 'Target launch date agreed'] },
+  { key: 'requirements', name: 'Requirements', target: 2, color: 'color-mix(in srgb, var(--accent) 55%, var(--muted))', checklist: ['Node spec and hardware sized', 'Key management model agreed', 'Monitoring and alert routing agreed', 'Commercials signed off'] },
+  { key: 'configuration', name: 'Configuration', target: 2, color: 'var(--accent)', checklist: ['Infrastructure provisioned', 'Keys generated and backed up', 'Node config peer reviewed', 'Testnet node synced'] },
+  { key: 'deployment', name: 'Deployment', target: 2, color: 'var(--warm)', checklist: ['Mainnet nodes deployed', 'Validator registered on chain', 'Alerts wired to on-call', 'Client sign-off received'] },
+  { key: 'live', name: 'Live', target: null, color: 'var(--ok)', checklist: ['Weekly health report sent', 'Upgrade calendar tracked', 'Quarterly review booked'] }
+];
+var ITEM_DAYS = 0.25;
+var SLA_UPTIME = 99;
+
+var OWNERS = [
+  { id: 'pn', name: 'Priya N.', initials: 'PN', color: 'var(--accent)' },
+  { id: 'md', name: 'Marco D.', initials: 'MD', color: 'var(--warm)' },
+  { id: 'lk', name: 'Lena K.', initials: 'LK', color: 'var(--ok)' },
+  { id: 'tr', name: 'Tomas R.', initials: 'TR', color: 'color-mix(in srgb, var(--accent) 50%, var(--warm))' },
+  { id: 'ia', name: 'Ines A.', initials: 'IA', color: 'color-mix(in srgb, var(--bad) 70%, var(--warm))' }
+];
+
+// Deterministic sample data. Same state on every load.
+var SEED_CLIENTS = [
+  { id: 'halcyon', name: 'Halcyon', network: 'PoS L1', owner: 'pn', stage: 0, days: 0, elapsed: 0, done: [0], nodes: 4, blocker: null, daysToLive: null, seed: 11, incidents: {},
+    notes: [{ ago: 'Today', who: 'pn', text: 'Kickoff call done. Client wants mainnet before their token event, date to confirm.' }, { ago: '1d ago', who: 'sys', text: 'Client created from PoS L1 template.' }] },
+  { id: 'solace', name: 'Solace', network: 'Restaking', owner: 'md', stage: 0, days: 1, elapsed: 1, done: [0, 1, 2, 3], nodes: 2, blocker: null, daysToLive: null, seed: 12, incidents: {},
+    notes: [{ ago: '2h ago', who: 'md', text: 'Launch date agreed. Ready to move to requirements.' }, { ago: '1d ago', who: 'md', text: 'Shared channel created, 3 contacts on the client side.' }] },
+  { id: 'northwind', name: 'Northwind', network: 'DVT', owner: 'lk', stage: 1, days: 3, elapsed: 4, done: [0, 2], nodes: 4, blocker: null, daysToLive: null, seed: 13, incidents: {},
+    notes: [{ ago: '5h ago', who: 'lk', text: 'Client still deciding between remote signer and local keys. Follow-up call booked.' }, { ago: '2d ago', who: 'lk', text: 'Hardware sized: 4 nodes across 2 regions.' }, { ago: '3d ago', who: 'sys', text: 'Advanced from Kickoff to Requirements.' }] },
+  { id: 'ashgrove', name: 'Ashgrove', network: 'Rollup', owner: 'tr', stage: 1, days: 1, elapsed: 2, done: [0, 1], nodes: 3, blocker: null, daysToLive: null, seed: 14, incidents: {},
+    notes: [{ ago: '3h ago', who: 'tr', text: 'Sequencer and RPC node specs agreed with the client team.' }, { ago: '1d ago', who: 'sys', text: 'Advanced from Kickoff to Requirements.' }] },
+  { id: 'larkspur', name: 'Larkspur', network: 'DA layer', owner: 'ia', stage: 2, days: 1, elapsed: 4, done: [0], nodes: 2, blocker: null, daysToLive: null, seed: 15, incidents: {},
+    notes: [{ ago: '4h ago', who: 'ia', text: 'Servers provisioned. Generating keys next.' }, { ago: '1d ago', who: 'sys', text: 'Advanced from Requirements to Configuration.' }] },
+  { id: 'quartz', name: 'Quartz Labs', network: 'Restaking', owner: 'pn', stage: 2, days: 4, elapsed: 7, done: [0, 2], nodes: 3, blocker: 'Waiting on client: withdrawal address not confirmed', daysToLive: null, seed: 16, incidents: {},
+    notes: [{ ago: '1d ago', who: 'pn', text: 'Asked again in the client channel for the withdrawal address. No reply yet.' }, { ago: '2d ago', who: 'pn', text: 'Blocker flagged: withdrawal address needed before keys can be generated.' }, { ago: '4d ago', who: 'sys', text: 'Advanced from Requirements to Configuration.' }] },
+  { id: 'meridian', name: 'Meridian', network: 'PoS L1', owner: 'md', stage: 3, days: 1, elapsed: 5, done: [0, 1], nodes: 4, blocker: null, daysToLive: null, seed: 17, incidents: {},
+    notes: [{ ago: '6h ago', who: 'md', text: 'Validator registration transaction confirmed.' }, { ago: '1d ago', who: 'sys', text: 'Advanced from Configuration to Deployment.' }] },
+  { id: 'tessera', name: 'Tessera', network: 'DVT', owner: 'lk', stage: 3, days: 2, elapsed: 7, done: [0, 1, 2], nodes: 4, blocker: null, daysToLive: null, seed: 18, incidents: {},
+    notes: [{ ago: '1h ago', who: 'lk', text: 'Waiting on client sign-off. Sent the go-live summary this morning.' }, { ago: '1d ago', who: 'lk', text: 'Alerts wired to on-call rotation.' }, { ago: '2d ago', who: 'sys', text: 'Advanced from Configuration to Deployment.' }] },
+  { id: 'vantage', name: 'Vantage', network: 'PoS L1', owner: 'pn', stage: 4, days: 46, elapsed: 52, done: [0, 1, 2], nodes: 6, blocker: null, daysToLive: 6, seed: 21, incidents: {},
+    notes: [{ ago: '2d ago', who: 'pn', text: 'Weekly health report sent. No incidents.' }, { ago: '9d ago', who: 'sys', text: 'Client upgrade v1.8 applied across all nodes.' }] },
+  { id: 'orbital', name: 'Orbital', network: 'Restaking', owner: 'tr', stage: 4, days: 31, elapsed: 39, done: [0, 1], nodes: 4, blocker: null, daysToLive: 8, seed: 22, incidents: { 20: 93.1 },
+    notes: [{ ago: '9d ago', who: 'tr', text: 'Incident resolved: one node fell behind after a client release. Rolled back, back in sync within 2 hours.' }, { ago: '10d ago', who: 'sys', text: 'Uptime dipped below 99% on one day.' }] },
+  { id: 'cinder', name: 'Cinder', network: 'DA layer', owner: 'ia', stage: 4, days: 64, elapsed: 69, done: [0, 1, 2], nodes: 2, blocker: null, daysToLive: 5, seed: 23, incidents: {},
+    notes: [{ ago: '3d ago', who: 'ia', text: 'Quarterly review booked with the client team.' }] },
+  { id: 'paloma', name: 'Paloma', network: 'Rollup', owner: 'md', stage: 4, days: 22, elapsed: 31, done: [0], nodes: 3, blocker: null, daysToLive: 9, seed: 24, incidents: { 18: 74.0, 19: 96.4 },
+    notes: [{ ago: '11d ago', who: 'md', text: 'Outage on RPC node during provider maintenance. Postmortem shared with the client.' }, { ago: '12d ago', who: 'sys', text: 'Uptime dropped below 99% (30-day). Client moved to At risk.' }] }
+];
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 30 daily uptime values (%), oldest first. Deterministic per client seed.
+function uptimeSeries(c) {
+  var r = mulberry32(c.seed * 7919);
+  var out = [];
+  for (var d = 0; d < 30; d++) {
+    var v = 100;
+    if (r() < 0.3) v = 100 - r() * 0.15;
+    if (c.incidents[d] != null) v = c.incidents[d];
+    out.push(Math.round(v * 1000) / 1000);
+  }
+  return out;
+}
+function hasNodes(c) { return c.stage >= 3; }
+function meanUptime(c) {
+  if (!hasNodes(c)) return null;
+  var s = uptimeSeries(c), t = 0;
+  for (var i = 0; i < s.length; i++) t += s[i];
+  return t / s.length;
+}
+function statusOf(c) {
+  if (c.blocker) return 'blocked';
+  var st = STAGES[c.stage];
+  if (st.target == null) {
+    var u = meanUptime(c);
+    return u != null && u < SLA_UPTIME ? 'risk' : 'ok';
+  }
+  var remaining = st.checklist.length - c.done.length;
+  return c.days + remaining * ITEM_DAYS > st.target ? 'risk' : 'ok';
+}
+function riskReason(c) {
+  var s = statusOf(c), st = STAGES[c.stage];
+  if (s === 'blocked') return c.blocker;
+  if (s === 'ok') return '';
+  if (st.target == null) return '30-day uptime below ' + SLA_UPTIME + '%';
+  var rem = st.checklist.length - c.done.length;
+  if (c.days > st.target) return c.days + 'd in stage against a ' + st.target + 'd target';
+  return rem + ' item' + (rem === 1 ? '' : 's') + ' left, projected past the ' + st.target + 'd target';
+}
+function median(arr) {
+  if (!arr.length) return null;
+  var a = arr.slice().sort(function (x, y) { return x - y; });
+  var m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+function computeKPIs(clients) {
+  var live = clients.filter(function (c) { return c.stage === 4; });
+  var onboarding = clients.length - live.length;
+  var dtl = live.map(function (c) { return c.daysToLive; }).filter(function (v) { return v != null; });
+  var nodeSum = 0, weighted = 0;
+  live.forEach(function (c) { var u = meanUptime(c); if (u != null) { nodeSum += c.nodes; weighted += u * c.nodes; } });
+  var risk = 0, blocked = 0;
+  clients.forEach(function (c) { var s = statusOf(c); if (s === 'risk') risk++; if (s === 'blocked') blocked++; });
+  return {
+    active: clients.length,
+    live: live.length,
+    onboarding: onboarding,
+    medianDaysToLive: median(dtl),
+    liveSample: dtl.length,
+    fleetUptime: nodeSum ? weighted / nodeSum : null,
+    fleetNodes: nodeSum,
+    atRisk: risk + blocked,
+    blocked: blocked
+  };
+}
+function cloneClients() { return JSON.parse(JSON.stringify(SEED_CLIENTS)); }
+function advance(c) {
+  if (c.stage >= 4 || c.done.length < STAGES[c.stage].checklist.length) return false;
+  var from = STAGES[c.stage].name;
+  c.stage += 1; c.days = 0; c.done = [];
+  if (c.stage === 4) c.daysToLive = c.elapsed;
+  c.notes.unshift({ ago: 'Just now', who: c.owner, text: 'Advanced from ' + from + ' to ' + STAGES[c.stage].name + '.' });
+  return true;
+}
+if (typeof module !== 'undefined') module.exports = { STAGES: STAGES, SEED_CLIENTS: SEED_CLIENTS, cloneClients: cloneClients, computeKPIs: computeKPIs, statusOf: statusOf, meanUptime: meanUptime, uptimeSeries: uptimeSeries, advance: advance, riskReason: riskReason };
+
+/* ---------- View ---------- */
+if (typeof document !== 'undefined') (function () {
+  initThemeToggle(document.getElementById('theme'));
+
+  var STATUS = { ok: { label: 'On track', cls: 'ok' }, risk: { label: 'At risk', cls: 'warn' }, blocked: { label: 'Blocked', cls: 'bad' } };
+  var STATUS_ORDER = { blocked: 0, risk: 1, ok: 2 };
+  var state = { clients: cloneClients(), owner: 'all', status: 'all', q: '', view: 'board', sortKey: 'status', sortDir: 1, openId: null, opener: null };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  function owner(id) { for (var i = 0; i < OWNERS.length; i++) if (OWNERS[i].id === id) return OWNERS[i]; return null; }
+  function avatar(id, lg) {
+    var o = owner(id);
+    if (!o) return '<span class="avatar' + (lg ? ' lg' : '') + '" style="--c: var(--muted)" aria-hidden="true">SYS</span>';
+    return '<span class="avatar' + (lg ? ' lg' : '') + '" style="--c: ' + o.color + '" title="' + esc(o.name) + '" aria-hidden="true">' + o.initials + '</span>';
+  }
+  function pill(s) { var m = STATUS[s]; return '<span class="pill ' + m.cls + '"><span class="d" aria-hidden="true"></span>' + m.label + '</span>'; }
+  function byId(id) { for (var i = 0; i < state.clients.length; i++) if (state.clients[i].id === id) return state.clients[i]; return null; }
+  function fmtUp(u) { return u == null ? '-' : u.toFixed(2) + '%'; }
+  function daysLabel(c) {
+    var st = STAGES[c.stage];
+    return st.target == null ? c.days + 'd live' : c.days + 'd / ' + st.target + 'd';
+  }
+  function announce(msg) { var a = $('announce'); a.textContent = ''; setTimeout(function () { a.textContent = msg; }, 30); }
+
+  /* Owner select */
+  $('f-owner').innerHTML = '<option value="all">All owners</option>' + OWNERS.map(function (o) { return '<option value="' + o.id + '">' + esc(o.name) + '</option>'; }).join('');
+
+  function filtered() {
+    var q = state.q.trim().toLowerCase();
+    return state.clients.filter(function (c) {
+      if (state.owner !== 'all' && c.owner !== state.owner) return false;
+      if (state.status !== 'all' && statusOf(c) !== state.status) return false;
+      if (q) {
+        var hay = (c.name + ' ' + c.network + ' ' + owner(c.owner).name + ' ' + STAGES[c.stage].name).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  var lastKpi = null;
+  function renderKPIs() {
+    var k = computeKPIs(state.clients);
+    var tiles = [
+      { key: 'active', cls: 'k-info', label: 'Active clients', val: String(k.active), sub: k.live + ' live · ' + OWNERS.length + ' owners' },
+      { key: 'onboarding', cls: '', label: 'In onboarding', val: String(k.onboarding), sub: 'Kickoff to deployment' },
+      { key: 'median', cls: '', label: 'Median days to live', val: k.medianDaysToLive == null ? '-' : String(k.medianDaysToLive), unit: 'd', sub: 'Target ≤ 7d · n=' + k.liveSample },
+      { key: 'uptime', cls: k.fleetUptime != null && k.fleetUptime >= SLA_UPTIME ? 'k-good' : 'k-risk', label: 'Fleet uptime (30d)', val: k.fleetUptime == null ? '-' : k.fleetUptime.toFixed(2), unit: '%', sub: k.fleetNodes + ' live nodes · SLA 99%' },
+      { key: 'risk', cls: k.atRisk ? 'k-risk' : 'k-good', label: 'At risk', val: String(k.atRisk), sub: k.blocked + ' blocked · ' + (k.atRisk - k.blocked) + ' slipping' }
+    ];
+    $('kpis').innerHTML = tiles.map(function (t) {
+      var changed = lastKpi && lastKpi[t.key] !== t.val;
+      return '<div class="kpi ' + t.cls + (changed ? ' flash' : '') + '"><span class="k-label">' + t.label + '</span><span class="k-val">' + t.val + (t.unit ? '<small>' + t.unit + '</small>' : '') + '</span><span class="k-sub">' + t.sub + '</span></div>';
+    }).join('');
+    lastKpi = {}; tiles.forEach(function (t) { lastKpi[t.key] = t.val; });
+  }
+
+  function cardHTML(c) {
+    var s = statusOf(c), st = STAGES[c.stage], o = owner(c.owner);
+    var pct, mc;
+    if (st.target == null) { var u = meanUptime(c); pct = u == null ? 0 : Math.max(0, Math.min(100, (u - 95) / 5 * 100)); }
+    else pct = Math.min(100, (c.days / st.target) * 100);
+    mc = s === 'ok' ? 'var(--ok)' : s === 'risk' ? 'var(--warm)' : 'var(--bad)';
+    var meterLabel = st.target == null ? '30-day uptime ' + fmtUp(meanUptime(c)) : c.days + ' of ' + st.target + ' target days used';
+    return '<article class="card st-' + s + '">' +
+      '<div class="row"><button type="button" class="open" data-id="' + c.id + '" aria-label="Open ' + esc(c.name) + ', ' + st.name + ', ' + STATUS[s].label + '">' + esc(c.name) + '</button>' + avatar(c.owner) + '<span class="sr-only">Owner ' + esc(o.name) + '</span></div>' +
+      '<div class="row start" style="gap:0.4rem;flex-wrap:wrap"><span class="ntag">' + esc(c.network) + '</span>' + pill(s) + '</div>' +
+      (c.blocker ? '<div class="blk">' + esc(c.blocker) + '</div>' : '') +
+      '<div class="meter" role="img" aria-label="' + esc(meterLabel) + '"><i style="width:' + pct.toFixed(0) + '%;--mc:' + mc + '"></i></div>' +
+      '<div class="row"><span class="days">' + (st.target == null ? 'Uptime ' + fmtUp(meanUptime(c)) : c.done.length + '/' + st.checklist.length + ' checks') + '</span><span class="days">' + daysLabel(c) + '</span></div>' +
+      '</article>';
+  }
+
+  function renderBoard(list) {
+    $('board').innerHTML = STAGES.map(function (st, i) {
+      var items = list.filter(function (c) { return c.stage === i; });
+      items.sort(function (a, b) { return STATUS_ORDER[statusOf(a)] - STATUS_ORDER[statusOf(b)] || b.days - a.days; });
+      return '<section class="col" aria-label="' + st.name + ', ' + items.length + ' clients">' +
+        '<div class="col-head"><h3><span class="stage-dot" style="--sc:' + st.color + '" aria-hidden="true"></span>' + st.name + ' <span class="n">' + items.length + '</span></h3><span class="tgt">' + (st.target ? 'target ' + st.target + 'd' : 'SLA 99%') + '</span></div>' +
+        (items.length ? items.map(cardHTML).join('') : '<div class="col-empty">No clients match</div>') +
+        '</section>';
+    }).join('');
+  }
+
+  var COLS = [
+    { key: 'name', label: 'Client' }, { key: 'stage', label: 'Stage' }, { key: 'owner', label: 'Owner' },
+    { key: 'days', label: 'Days in stage' }, { key: 'network', label: 'Network' }, { key: 'status', label: 'Status' }, { key: 'uptime', label: 'Uptime 30d' }
+  ];
+  function sortVal(c, k) {
+    switch (k) {
+      case 'name': return c.name.toLowerCase();
+      case 'stage': return c.stage;
+      case 'owner': return owner(c.owner).name;
+      case 'days': return c.days;
+      case 'network': return c.network;
+      case 'status': return STATUS_ORDER[statusOf(c)];
+      case 'uptime': var u = meanUptime(c); return u == null ? -1 : u;
+    }
+    return 0;
+  }
+  function renderTable(list) {
+    var arrow = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 2 9 8H1z" fill="currentColor"/></svg>';
+    $('thead-row').innerHTML = COLS.map(function (col) {
+      var sort = state.sortKey === col.key ? (state.sortDir === 1 ? 'ascending' : 'descending') : 'none';
+      return '<th scope="col" aria-sort="' + sort + '"><button type="button" class="th-sort" data-sort="' + col.key + '">' + col.label + arrow + '</button></th>';
+    }).join('');
+    var rows = list.slice().sort(function (a, b) {
+      var x = sortVal(a, state.sortKey), y = sortVal(b, state.sortKey);
+      var r = x < y ? -1 : x > y ? 1 : 0;
+      return r * state.sortDir || a.name.localeCompare(b.name);
+    });
+    $('tbody').innerHTML = rows.length ? rows.map(function (c) {
+      var st = STAGES[c.stage], o = owner(c.owner);
+      return '<tr data-id="' + c.id + '"><td><button type="button" class="open" data-id="' + c.id + '">' + esc(c.name) + '</button></td>' +
+        '<td>' + st.name + '</td><td><span class="owner-cell">' + avatar(c.owner) + esc(o.name) + '</span></td>' +
+        '<td class="tnum">' + daysLabel(c) + '</td><td><span class="ntag">' + esc(c.network) + '</span></td><td>' + pill(statusOf(c)) + '</td>' +
+        '<td class="tnum">' + fmtUp(meanUptime(c)) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" style="text-align:center;font-weight:400">No clients match these filters.</td></tr>';
+  }
+
+  function render() {
+    var list = filtered();
+    renderKPIs();
+    $('result-count').textContent = 'Showing ' + list.length + ' of ' + state.clients.length + ' clients';
+    if (state.view === 'board') renderBoard(list); else renderTable(list);
+  }
+
+  /* Sparkline: drawn to scale. y from floor(min) to 100, 99% reference line. */
+  function sparkSVG(series) {
+    var W = 340, H = 128, pl = 34, pr = 8, pt = 8, pb = 20;
+    var min = Math.min.apply(null, series);
+    var lo = Math.min(98, Math.floor(min / 2) * 2), hi = 100;
+    var x = function (i) { return pl + i * (W - pl - pr) / (series.length - 1); };
+    var y = function (v) { return pt + (hi - v) * (H - pt - pb) / (hi - lo); };
+    var pts = series.map(function (v, i) { return x(i).toFixed(1) + ',' + y(v).toFixed(1); });
+    var line = 'M' + pts.join(' L');
+    var area = line + ' L' + x(series.length - 1).toFixed(1) + ',' + y(lo).toFixed(1) + ' L' + x(0).toFixed(1) + ',' + y(lo).toFixed(1) + ' Z';
+    var dips = series.map(function (v, i) { return v < SLA_UPTIME ? '<circle class="sp-dip" cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="2.6"/>' : ''; }).join('');
+    var mean = series.reduce(function (a, b) { return a + b; }, 0) / series.length;
+    var y99 = y(SLA_UPTIME);
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Daily uptime over the last 30 days. Average ' + mean.toFixed(2) + '%, lowest day ' + min.toFixed(1) + '%. Reference line at 99%.">' +
+      '<line class="sp-grid" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(hi) + '" y2="' + y(hi) + '"/>' +
+      '<line class="sp-grid" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(lo) + '" y2="' + y(lo) + '"/>' +
+      '<text class="sp-axis" x="' + (pl - 5) + '" y="' + (y(hi) + 3) + '" text-anchor="end">100%</text>' +
+      '<text class="sp-axis" x="' + (pl - 5) + '" y="' + (y(lo) + 3) + '" text-anchor="end">' + lo + '%</text>' +
+      '<path class="sp-area" d="' + area + '"/>' +
+      '<line class="sp-ref" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y99.toFixed(1) + '" y2="' + y99.toFixed(1) + '"/>' +
+      '<text class="sp-ref-label" x="' + (W - pr) + '" y="' + (y99 + 11).toFixed(1) + '" text-anchor="end">99% SLA</text>' +
+      '<path class="sp-line" d="' + line + '"/>' + dips +
+      '<text class="sp-axis" x="' + pl + '" y="' + (H - 5) + '">30d ago</text>' +
+      '<text class="sp-axis" x="' + ((pl + W - pr) / 2) + '" y="' + (H - 5) + '" text-anchor="middle">15d</text>' +
+      '<text class="sp-axis" x="' + (W - pr) + '" y="' + (H - 5) + '" text-anchor="end">Today</text>' +
+      '</svg>';
+  }
+
+  /* Drawer */
+  var drawer = $('drawer'), scrim = $('scrim');
+  function advanceHTML(c) {
+    var st = STAGES[c.stage];
+    if (st.target == null) return '<p class="hint">In production since day ' + c.daysToLive + '. Checklist items here are recurring operations work.</p>';
+    var rem = st.checklist.length - c.done.length, next = STAGES[c.stage + 1].name;
+    return '<button type="button" class="btn" id="d-advance"' + (rem ? ' disabled aria-describedby="d-adv-hint"' : '') + '>Advance to ' + next +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>' +
+      '<p class="hint" id="d-adv-hint">' + (rem ? 'Complete ' + rem + ' remaining item' + (rem === 1 ? '' : 's') + ' to advance. Stage moves are gated so handoffs are not skipped.' : 'Checklist complete. Advancing logs the move and resets the stage clock.') + '</p>';
+  }
+  function headHTML(c) {
+    var s = statusOf(c), st = STAGES[c.stage];
+    var reason = riskReason(c);
+    return '<div class="row"><div class="d-title"><span class="eyebrow">' + st.name + '</span><h2 id="d-name" tabindex="-1">' + esc(c.name) + '</h2></div>' +
+      '<button type="button" class="icon-btn" id="d-close" aria-label="Close details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+      '<div class="row start" style="gap:0.4rem;flex-wrap:wrap">' + pill(s) + '<span class="ntag">' + esc(c.network) + '</span>' + (reason && s !== 'blocked' ? '<span class="days">' + esc(reason) + '</span>' : '') + '</div>';
+  }
+  function metaHTML(c) {
+    var st = STAGES[c.stage], o = owner(c.owner);
+    return '<dl class="meta">' +
+      '<div><dt>Owner</dt><dd>' + avatar(c.owner) + esc(o.name) + '</dd></div>' +
+      '<div><dt>' + (st.target == null ? 'Days live' : 'In stage') + '</dt><dd>' + daysLabel(c) + '</dd></div>' +
+      '<div><dt>' + (st.target == null ? 'Kickoff to live' : 'Since kickoff') + '</dt><dd>' + (st.target == null ? c.daysToLive + 'd' : c.elapsed + 'd') + '</dd></div>' +
+      '<div><dt>Nodes</dt><dd>' + c.nodes + (hasNodes(c) ? '' : ' planned') + '</dd></div></dl>';
+  }
+  function renderDrawer(focusTitle) {
+    var c = byId(state.openId); if (!c) return;
+    var st = STAGES[c.stage];
+    var series = hasNodes(c) ? uptimeSeries(c) : null;
+    var stats = '';
+    if (series) {
+      var mean = meanUptime(c), lowest = Math.min.apply(null, series), below = series.filter(function (v) { return v < SLA_UPTIME; }).length;
+      stats = '<div class="spark-stats"><span>Avg <b>' + mean.toFixed(2) + '%</b></span><span>Lowest day <b>' + lowest.toFixed(1) + '%</b></span><span>Days below 99% <b>' + below + '</b></span></div>';
+    }
+    drawer.innerHTML =
+      '<div class="d-head" id="d-head">' + headHTML(c) + '</div>' +
+      '<div class="d-body">' +
+        (c.blocker ? '<div class="blocker"><b>Blocked</b><span>' + esc(c.blocker) + '</span><div><button type="button" class="btn ghost small" id="d-unblock">Mark blocker resolved</button></div></div>' : '') +
+        '<div class="d-sec"><h3>Pipeline</h3><ol class="steps">' + STAGES.map(function (s, i) {
+          return '<li class="' + (i < c.stage ? 'done' : i === c.stage ? 'cur' : '') + '"' + (i === c.stage ? ' aria-current="step"' : '') + '><span>' + s.name + '</span></li>';
+        }).join('') + '</ol></div>' +
+        '<div class="d-sec" id="d-meta">' + metaHTML(c) + '</div>' +
+        '<div class="d-sec"><h3>' + st.name + ' checklist <span id="d-count">' + c.done.length + '/' + st.checklist.length + '</span></h3><ul class="checklist">' +
+          st.checklist.map(function (item, i) {
+            var id = 'chk-' + c.id + '-' + c.stage + '-' + i;
+            return '<li><label class="check" for="' + id + '"><input type="checkbox" id="' + id + '" data-idx="' + i + '"' + (c.done.indexOf(i) > -1 ? ' checked' : '') + '><span>' + esc(item) + '</span></label></li>';
+          }).join('') + '</ul><div class="advance" id="d-adv">' + advanceHTML(c) + '</div></div>' +
+        '<div class="d-sec"><h3>Uptime, last 30 days</h3>' + (series ? '<div class="spark">' + sparkSVG(series) + '</div>' + stats : '<div class="spark-empty">No production nodes yet. Uptime tracking starts at Deployment.</div>') + '</div>' +
+        '<div class="d-sec"><h3>Timeline</h3><ul class="timeline">' + c.notes.map(function (n) {
+          var o = owner(n.who);
+          return '<li class="' + (o ? '' : 'sys') + '">' + avatar(n.who) + '<div><div class="tl-meta">' + (o ? esc(o.name) : 'System') + ' · ' + esc(n.ago) + '</div><div class="tl-text">' + esc(n.text) + '</div></div></li>';
+        }).join('') + '</ul></div>' +
+      '</div>';
+    if (focusTitle) $('d-name').focus();
+  }
+  function refreshDrawerParts() {
+    var c = byId(state.openId); if (!c) return;
+    $('d-head').innerHTML = headHTML(c);
+    $('d-meta').innerHTML = metaHTML(c);
+    $('d-count').textContent = c.done.length + '/' + STAGES[c.stage].checklist.length;
+    $('d-adv').innerHTML = advanceHTML(c);
+  }
+  function openDrawer(id, opener) {
+    state.openId = id; state.opener = opener || null;
+    renderDrawer(false);
+    drawer.setAttribute('aria-hidden', 'false');
+    drawer.classList.add('on'); scrim.classList.add('on');
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { var b = $('d-close'); if (b) b.focus(); }, 30);
+  }
+  function closeDrawer() {
+    if (!state.openId) return;
+    var id = state.openId;
+    state.openId = null;
+    drawer.classList.remove('on'); scrim.classList.remove('on');
+    drawer.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    var target = document.querySelector('.open[data-id="' + id + '"]');
+    if (target) target.focus(); else if (state.opener && document.contains(state.opener)) state.opener.focus();
+  }
+
+  drawer.addEventListener('click', function (e) {
+    var c = byId(state.openId); if (!c) return;
+    if (e.target.closest('#d-close')) { closeDrawer(); return; }
+    if (e.target.closest('#d-advance')) {
+      if (advance(c)) {
+        render(); renderDrawer(true);
+        announce(c.name + ' advanced to ' + STAGES[c.stage].name + '.');
+      }
+      return;
+    }
+    if (e.target.closest('#d-unblock')) {
+      c.notes.unshift({ ago: 'Just now', who: c.owner, text: 'Blocker resolved: ' + c.blocker });
+      c.blocker = null;
+      render(); renderDrawer(true);
+      announce('Blocker resolved for ' + c.name + '.');
+    }
+  });
+  drawer.addEventListener('change', function (e) {
+    var t = e.target; if (!t.matches('input[type="checkbox"]')) return;
+    var c = byId(state.openId); if (!c) return;
+    var idx = Number(t.getAttribute('data-idx'));
+    var pos = c.done.indexOf(idx);
+    if (t.checked && pos === -1) c.done.push(idx);
+    if (!t.checked && pos > -1) c.done.splice(pos, 1);
+    c.done.sort();
+    render(); refreshDrawerParts();
+  });
+  drawer.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var f = Array.prototype.filter.call(drawer.querySelectorAll('button:not([disabled]), input, a[href], [tabindex]:not([tabindex="-1"])'), function (el) { return el.offsetParent !== null; });
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement) || document.activeElement === $('d-name'))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.openId) { e.preventDefault(); closeDrawer(); } });
+  scrim.addEventListener('click', closeDrawer);
+
+  /* Board and table interactions */
+  $('board').addEventListener('click', function (e) {
+    var b = e.target.closest('.open'); if (b) openDrawer(b.getAttribute('data-id'), b);
+  });
+  $('table').addEventListener('click', function (e) {
+    var s = e.target.closest('.th-sort');
+    if (s) {
+      var k = s.getAttribute('data-sort');
+      if (state.sortKey === k) state.sortDir *= -1; else { state.sortKey = k; state.sortDir = 1; }
+      render();
+      var again = document.querySelector('.th-sort[data-sort="' + k + '"]'); if (again) again.focus();
+      return;
+    }
+    var tr = e.target.closest('tr[data-id]');
+    if (tr) openDrawer(tr.getAttribute('data-id'), tr.querySelector('.open'));
+  });
+
+  /* Toolbar */
+  $('q').addEventListener('input', function (e) { state.q = e.target.value; render(); });
+  $('f-owner').addEventListener('change', function (e) { state.owner = e.target.value; render(); });
+  $('f-status').addEventListener('change', function (e) { state.status = e.target.value; render(); });
+  function setView(v) {
+    state.view = v;
+    $('v-board').setAttribute('aria-pressed', String(v === 'board'));
+    $('v-table').setAttribute('aria-pressed', String(v === 'table'));
+    $('view-board').hidden = v !== 'board';
+    $('view-table').hidden = v !== 'table';
+    render();
+  }
+  $('v-board').addEventListener('click', function () { setView('board'); });
+  $('v-table').addEventListener('click', function () { setView('table'); });
+  $('reset').addEventListener('click', function () {
+    state.clients = cloneClients(); state.q = ''; state.owner = 'all'; state.status = 'all';
+    $('q').value = ''; $('f-owner').value = 'all'; $('f-status').value = 'all';
+    lastKpi = null; render(); announce('Demo data reset.');
+  });
+
+  /* Tabs */
+  var tabs = [$('tab-prototype'), $('tab-spec')];
+  function selectTab(name, updateHash) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('aria-controls') === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (updateHash && history.replaceState) history.replaceState(null, '', '#' + name);
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(t.getAttribute('aria-controls'), true); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      var n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      selectTab(n.getAttribute('aria-controls'), true); n.focus();
+    });
+  });
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'spec' || h === 'prototype') selectTab(h, false);
+    else if (h.indexOf('s-') === 0) selectTab('spec', false);
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+
+  render();
+})();
+</script>
+</body>
+</html>
