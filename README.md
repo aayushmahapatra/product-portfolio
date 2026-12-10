@@ -2,6 +2,8 @@
 
 Static site in `website/` (plain HTML, CSS and JS; no build step). Each case study lives in `website/projects/<name>/`.
 
+Live: https://aayushmahapatra.github.io/product-portfolio/ (GitHub Pages from the `gh-pages` branch; publish with `./deploy.sh` after pushing).
+
 Run locally:
 
 ```
