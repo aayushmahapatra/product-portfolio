@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Protocol Scout · Aayush Mahapatra</title>
+<meta name="description" content="Concept project by Aayush Mahapatra: Protocol Scout, an AI research agent that scores new protocols against a node operator's criteria, cites evidence for every claim and leaves the shortlist to a human. Interactive prototype and product spec.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../../assets/base.css">
+<script src="../../assets/theme.js"></script>
+<style>
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  [hidden] { display: none !important; }
+  .tabpanel { margin-top: 1.5rem; }
+
+  /* Prototype shell */
+  .proto-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.7rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); }
+  .proto-bar .app { display: inline-flex; align-items: center; gap: 0.6rem; font-family: var(--f-display); font-weight: 700; min-width: 0; }
+  .app-mark { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--accent-ink); background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--ok))); flex: none; }
+  .app-mark svg { width: 15px; height: 15px; }
+  .proto-bar .right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; min-width: 0; }
+  .proto { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); margin-top: 1.25rem; }
+  @media (min-width: 980px) { .proto { grid-template-columns: 20.5rem minmax(0, 1fr); align-items: start; } }
+  .col { display: grid; gap: 1.25rem; min-width: 0; }
+  .sec-h { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .sec-h h2 { font-size: 1.05rem; letter-spacing: -0.01em; margin: 0; }
+  .sec-h .mono { font-size: 0.72rem; color: var(--muted); }
+
+  /* Criteria builder */
+  .crit { padding: 1.25rem; }
+  @media (min-width: 980px) { .crit { position: sticky; top: 5.25rem; } }
+  .weights { display: grid; gap: 0.95rem; }
+  .wrow { display: grid; gap: 0.35rem; }
+  .wrow .top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .wrow label { font-size: 0.85rem; font-weight: 600; min-width: 0; }
+  .wrow output { font-family: var(--f-mono); font-size: 0.75rem; min-width: 2.6rem; text-align: center; padding: 0.1rem 0.45rem; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); }
+  .wrow output.zero { color: var(--muted); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; height: 1.25rem; cursor: pointer; }
+  .scale { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 0.65rem; color: var(--muted); }
+  .divider { height: 1px; background: var(--line); margin: 1.2rem 0; }
+  .sub-l { font-size: 0.85rem; font-weight: 600; margin: 0 0 0.55rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chip { border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 0.8rem; font-weight: 500; padding: 0.35rem 0.7rem; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
+  .chip svg { width: 12px; height: 12px; display: none; }
+  .chip[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .chip[aria-pressed="true"] svg { display: block; }
+  .chip:hover { border-color: var(--accent); }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+  .switch-row label { font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+  .switch-row small { display: block; font-weight: 400; color: var(--muted); font-size: 0.75rem; }
+  .switch { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 22px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .18s; margin: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); transition: transform .18s; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(18px); background: var(--accent-ink); }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .run-row { display: grid; gap: 0.6rem; margin-top: 1.25rem; }
+  .run-row .btn { width: 100%; }
+  .run-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; min-height: 1.6rem; }
+  .linkish { background: none; border: 0; padding: 0.2rem 0; color: var(--muted); font-size: 0.8rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .linkish:hover { color: var(--ink); }
+
+  /* Agent run log */
+  .term { border-radius: 14px; border: 1px solid var(--line); background: var(--bg-2); font-family: var(--f-mono); font-size: 0.76rem; overflow: hidden; box-shadow: var(--shadow); }
+  .term-bar { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--line); color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .term-bar .dots { display: inline-flex; gap: 5px; margin-right: 0.4rem; }
+  .term-bar .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
+  .state { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .state.busy::before { background: var(--warm); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .progress { height: 3px; background: var(--line); }
+  .progress > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .3s ease; }
+  .term-body { padding: 0.8rem 0.9rem; display: grid; gap: 0.3rem; color: var(--muted); max-height: 15.5rem; overflow-y: auto; }
+  .line { display: grid; grid-template-columns: 3.6rem 4.6rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; animation: rise .25s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(3px); } }
+  .line .t { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+  .line .p { color: var(--accent); }
+  .line .k { color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .line .s { color: var(--ok); }
+  .line .s.w { color: var(--warm); }
+  @media (max-width: 520px) { .line { grid-template-columns: 4.2rem minmax(0, 1fr) auto; } .line .t { display: none; } }
+
+  /* Results */
+  .results-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; }
+  .results-h h2 { font-size: 1.25rem; letter-spacing: -0.02em; margin: 0; }
+  .results-h p { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--muted); }
+  .rlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; transition: opacity .2s; }
+  .rlist[aria-busy="true"] { opacity: .45; pointer-events: none; }
+  .rcard { padding: 1.1rem 1.15rem; display: grid; gap: 0.9rem; min-width: 0; transition: border-color .18s, box-shadow .18s; }
+  .rcard:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .rcard.top { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent), 0 18px 50px -28px var(--glow-a); }
+  .rhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem 1rem; flex-wrap: wrap; }
+  .rname { display: flex; gap: 0.75rem; align-items: flex-start; min-width: 0; flex: 1 1 15rem; }
+  .rank { font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0.2rem 0.45rem; background: var(--panel-2); flex: none; margin-top: 0.15rem; }
+  .rname h3 { margin: 0; font-size: 1.15rem; letter-spacing: -0.02em; line-height: 1.25; }
+  .rname .tagline { margin: 0.15rem 0 0.45rem; font-size: 0.85rem; color: var(--muted); }
+  .rname .meta { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .delta { font-family: var(--f-mono); font-size: 0.7rem; padding: 0.2rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .delta.up { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+  .delta.down { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+  .score { display: grid; justify-items: end; gap: 0.3rem; flex: none; }
+  .score b { font-family: var(--f-display); font-size: 1.9rem; line-height: 1; letter-spacing: -0.03em; }
+  .score b small { font-size: 0.8rem; color: var(--muted); font-family: var(--f-mono); font-weight: 400; letter-spacing: 0; margin-left: 2px; }
+  .bar { width: 7.5rem; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .5s ease; }
+  .bar.hi > span { background: var(--ok); }
+  .bar.lo > span { background: var(--warm); }
+  .why { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+  .why li { display: flex; gap: 0.55rem; align-items: flex-start; font-size: 0.88rem; min-width: 0; }
+  .why svg { width: 15px; height: 15px; color: var(--ok); flex: none; margin-top: 0.22rem; }
+  .why span { min-width: 0; }
+  .ev-h { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.45rem; }
+  .evid { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .evid li { display: grid; gap: 0.35rem; padding: 0.6rem 0.75rem; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-size: 0.85rem; min-width: 0; }
+  .evid .txt { min-width: 0; }
+  .evid .txt em { font-style: normal; color: var(--muted); font-family: var(--f-mono); font-size: 0.7rem; margin-right: 0.35rem; }
+  .evid .chips2 { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .cite { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--f-mono); font-size: 0.68rem; padding: 0.15rem 0.5rem; border-radius: 6px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--ink); background: transparent; white-space: nowrap; }
+  .cite svg { width: 11px; height: 11px; color: var(--accent); }
+  .pill.tiny { font-size: 0.66rem; padding: 0.15rem 0.5rem; }
+  details.breakdown { font-size: 0.82rem; }
+  details.breakdown summary { cursor: pointer; color: var(--muted); font-family: var(--f-mono); font-size: 0.72rem; width: fit-content; }
+  details.breakdown summary:hover { color: var(--ink); }
+  .bd-grid { display: grid; gap: 0.35rem; margin-top: 0.6rem; }
+  .bd-row { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem 4.5rem; gap: 0.6rem; align-items: center; font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); }
+  .bd-row .nm { font-family: var(--f-body); font-size: 0.8rem; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .bd-row .mini { height: 4px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .bd-row .mini span { display: block; height: 100%; background: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding-top: 0.85rem; border-top: 1px solid var(--line); }
+  .actions .btn.small.ok-btn { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); box-shadow: none; }
+  .dismiss-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; width: 100%; }
+  .dismiss-form .field { flex: 1 1 12rem; min-width: 0; }
+  .dismiss-form .field label { font-size: 0.75rem; }
+  .dismiss-form .select { padding: 0.45rem 0.6rem; font-size: 0.85rem; }
+  .empty { padding: 1.5rem; text-align: center; color: var(--muted); font-size: 0.9rem; border: 1px dashed var(--line); border-radius: var(--r); }
+
+  /* Shortlist + digest */
+  .lower { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); margin-top: 1.25rem; }
+  @media (min-width: 860px) { .lower { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; } }
+  .slist { padding: 1.2rem; }
+  .count { font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 0.05rem 0.5rem; margin-left: 0.35rem; vertical-align: 2px; }
+  .sitems { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .sitem { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+  .sitem .nm { min-width: 0; }
+  .sitem .nm b { display: block; font-size: 0.9rem; }
+  .sitem .nm span { font-size: 0.75rem; color: var(--muted); font-family: var(--f-mono); }
+  .sitem .r { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+  .dism { margin-top: 1rem; }
+  .dism summary { cursor: pointer; font-size: 0.82rem; color: var(--muted); }
+  .dism summary:hover { color: var(--ink); }
+  .dism .sitems { margin-top: 0.6rem; }
+  .fb-note { margin: 1rem 0 0; font-size: 0.78rem; color: var(--muted); display: flex; gap: 0.5rem; }
+  .fb-note svg { width: 14px; height: 14px; flex: none; color: var(--warm); margin-top: 0.2rem; }
+
+  .digest { padding: 1.2rem; }
+  .seg { display: inline-flex; padding: 0.2rem; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); gap: 0.15rem; }
+  .seg button { border: 0; background: transparent; padding: 0.3rem 0.7rem; border-radius: 7px; font-size: 0.78rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 0 var(--line); }
+  .msg { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); padding: 1rem; display: grid; gap: 0.75rem; font-size: 0.88rem; }
+  .msg-h { display: flex; gap: 0.65rem; align-items: center; min-width: 0; }
+  .msg-h .who { min-width: 0; }
+  .msg-h b { font-size: 0.9rem; }
+  .msg-h .bot { font-family: var(--f-mono); font-size: 0.6rem; padding: 0.05rem 0.35rem; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); margin-left: 0.35rem; vertical-align: 2px; }
+  .msg-h small { display: block; color: var(--muted); font-size: 0.72rem; font-family: var(--f-mono); overflow-wrap: anywhere; }
+  .msg p { margin: 0; color: var(--muted); }
+  .msg p strong { color: var(--ink); }
+  .msg ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.55rem; }
+  .msg ol li { color: var(--muted); }
+  .msg ol li strong { color: var(--ink); }
+  .msg ol li::marker { color: var(--accent); font-family: var(--f-mono); font-size: 0.8rem; }
+  .msg .foot { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; padding-top: 0.6rem; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); font-family: var(--f-mono); }
+  .fake-btn { font-family: var(--f-body); font-size: 0.78rem; font-weight: 600; padding: 0.35rem 0.7rem; border-radius: 7px; border: 1px solid var(--line); color: var(--ink); }
+
+  /* Spec diagram */
+  .flow { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 1.6rem; grid-template-columns: minmax(0, 1fr); counter-reset: step; }
+  @media (min-width: 620px) { .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 2rem; } }
+  .flow li { position: relative; padding: 0.85rem 0.9rem; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); counter-increment: step; min-width: 0; max-width: none; }
+  .flow li.human { border-color: color-mix(in srgb, var(--warm) 50%, var(--line)); background: color-mix(in srgb, var(--warm) 7%, var(--panel)); }
+  .flow li.gate { border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); background: color-mix(in srgb, var(--ok) 7%, var(--panel)); }
+  .flow li::before { content: counter(step, decimal-leading-zero); font-family: var(--f-mono); font-size: 0.68rem; color: var(--accent); display: block; margin-bottom: 0.2rem; }
+  .flow b { display: block; color: var(--ink); font-size: 0.95rem; font-family: var(--f-display); }
+  .flow span { display: block; font-size: 0.8rem; color: var(--muted); line-height: 1.45; margin-top: 0.2rem; }
+  .flow li::after { content: ""; position: absolute; left: 50%; bottom: -1.25rem; width: 10px; height: 10px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: translateX(-50%) rotate(45deg); }
+  .flow li:last-child::after { display: none; }
+  @media (min-width: 620px) {
+    .flow li::after { left: auto; right: -1.45rem; top: 50%; bottom: auto; transform: translateY(-50%) rotate(-45deg); }
+    .flow li:nth-child(3)::after { display: none; }
+  }
+  .loop { margin-top: 1rem; display: flex; gap: 0.7rem; align-items: center; padding: 0.75rem 0.9rem; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--warm) 55%, var(--line)); font-size: 0.85rem; color: var(--muted); }
+  .loop svg { width: 22px; height: 22px; color: var(--warm); flex: none; }
+  .loop strong { color: var(--ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.75rem; font-size: 0.75rem; color: var(--muted); font-family: var(--f-mono); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 0.4rem; vertical-align: -1px; border: 1px solid var(--line); }
+  .legend .h i { border-color: var(--warm); background: color-mix(in srgb, var(--warm) 20%, transparent); }
+  .legend .g i { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 20%, transparent); }
+  @media (max-width: 899px) { .spec { grid-template-columns: minmax(0, 1fr); } }
+  .spec-body section { scroll-margin-top: 5.5rem; min-width: 0; }
+  @media (max-width: 479px) { .brand > span:not(.mark) { display: none; } }
+  .spec-body h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
+  .jobs { display: grid; gap: 0.85rem; grid-template-columns: minmax(0, 1fr); margin-top: 1rem; }
+  @media (min-width: 700px) { .jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .job { padding: 1rem; min-width: 0; }
+  .job h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .job p { font-size: 0.86rem; margin: 0; }
+  .job .q { margin-top: 0.6rem; font-size: 0.82rem; color: var(--ink); font-style: italic; }
+  .two { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 700px) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .two > div { padding: 1rem 1.1rem; min-width: 0; }
+  .two h3 { margin: 0 0 0.5rem; }
+  .tbl td .pill { margin-top: 0.1rem; }
+  .callout p { margin: 0; color: var(--ink); }
+  .callout b { font-family: var(--f-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 0.25rem; }
+</style>
+</head>
+<body>
+
+<nav class="pnav" aria-label="Site">
+  <div class="wrap">
+    <a class="back" href="../../index.html#projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back to portfolio</a>
+    <div class="nav-right">
+      <a class="brand" href="../../index.html"><span class="mark">AM</span><span>Aayush Mahapatra</span></a>
+      <button class="icon-btn" id="theme" type="button"></button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <header class="phero">
+    <div class="wrap">
+      <span class="concept">Concept project · Prototype + spec</span>
+      <h1>Protocol Scout</h1>
+      <p class="lede">An AI research agent for node operators. Your team sets the criteria, the agent scans sources and scores new protocols with a cited source behind every claim, and a person decides who makes the shortlist.</p>
+      <div class="facts-row">
+        <span>Role: <b>Product lead (concept)</b></span>
+        <span>Type: <b>Interactive prototype + product spec</b></span>
+        <span>Grew out of: <b>internal AI research agent</b></span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Project views">
+        <button class="tab" role="tab" id="tab-prototype" aria-controls="panel-prototype" aria-selected="true" data-tab="prototype" type="button">Prototype</button>
+        <button class="tab" role="tab" id="tab-spec" aria-controls="panel-spec" aria-selected="false" data-tab="spec" type="button" tabindex="-1">Product spec</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- ===================== PROTOTYPE ===================== -->
+    <section class="tabpanel" role="tabpanel" id="panel-prototype" aria-labelledby="tab-prototype" tabindex="0">
+      <div class="proto-bar">
+        <span class="app"><span class="app-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg></span>Protocol Scout <span class="pill tiny">Workspace: Node ops BD</span></span>
+        <span class="right">
+          <span class="sample-note">Sample data · prototype, no live AI calls</span>
+          <span class="pill tiny" id="lastRun">Last run: sample, 14 Oct 2026</span>
+        </span>
+      </div>
+
+      <div class="proto">
+        <!-- Criteria builder -->
+        <div class="col">
+          <form class="panel crit" id="critForm" aria-labelledby="crit-h" onsubmit="return false">
+            <div class="sec-h"><h2 id="crit-h">Criteria</h2><span class="mono">Weight 0-5</span></div>
+            <div class="weights" id="weights"></div>
+
+            <div class="divider"></div>
+            <p class="sub-l" id="chain-l">Chain type</p>
+            <div class="chips" id="chains" role="group" aria-labelledby="chain-l"></div>
+
+            <div class="switch-row">
+              <label for="excl">Exclude already contacted<small>Hides protocols your team has spoken to</small></label>
+              <input type="checkbox" class="switch" id="excl" checked>
+            </div>
+
+            <div class="run-row">
+              <button class="btn" id="runBtn" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Run scout</span></button>
+              <div class="run-meta">
+                <span class="pill tiny warn" id="pending" hidden>Criteria changed, run to update</span>
+                <span class="pill tiny ok" id="synced">Results match criteria</span>
+                <button class="linkish" id="resetBtn" type="button">Reset to defaults</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Run log + results -->
+        <div class="col">
+          <div class="term" aria-label="Agent run log">
+            <div class="term-bar">
+              <span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>scout-agent · run log</span>
+              <span class="state" id="runState">complete</span>
+            </div>
+            <div class="progress" role="progressbar" aria-label="Scout run progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="prog"><span id="progFill" style="width:100%"></span></div>
+            <div class="term-body" id="log" aria-live="polite"></div>
+          </div>
+
+          <div class="results-h">
+            <div>
+              <h2>Ranked results</h2>
+              <p id="resultsMeta"></p>
+            </div>
+            <span class="pill tiny info">Sorted by weighted score</span>
+          </div>
+          <ul class="rlist" id="results" aria-busy="false"></ul>
+        </div>
+      </div>
+
+      <div class="lower">
+        <section class="panel slist" aria-labelledby="sl-h">
+          <div class="sec-h"><h2 id="sl-h">Shortlist <span class="count" id="slCount">0</span></h2><span class="mono">Human decision</span></div>
+          <ul class="sitems" id="shortlist"></ul>
+          <details class="dism" id="dismWrap">
+            <summary>Dismissed (<span id="dmCount">0</span>)</summary>
+            <ul class="sitems" id="dismissed"></ul>
+          </details>
+          <p class="fb-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>In the full product, shortlist and dismiss reasons feed back into suggested weights. See "How it works" in the spec.</span></p>
+        </section>
+
+        <section class="panel digest" aria-labelledby="dg-h">
+          <div class="sec-h">
+            <h2 id="dg-h">Weekly digest preview</h2>
+            <div class="seg" role="group" aria-label="Digest format">
+              <button type="button" data-fmt="slack" aria-pressed="true">Slack</button>
+              <button type="button" data-fmt="email" aria-pressed="false">Email</button>
+            </div>
+          </div>
+          <div class="msg" id="digest"></div>
+        </section>
+      </div>
+      <p class="sr-only" aria-live="polite" id="announce"></p>
+    </section>
+
+    <!-- ===================== SPEC ===================== -->
+    <section class="tabpanel" role="tabpanel" id="panel-spec" aria-labelledby="tab-spec" tabindex="0" hidden>
+      <div class="callout"><p><b>Concept project</b>Productises the internal research agent I built while working with NodeOps. Prototype uses fictional sample data and makes no live AI calls; metrics are targets, not results.</p></div>
+      <div class="spec">
+        <nav class="spec-toc" aria-label="Spec sections">
+          <a href="#spec-summary">Summary</a>
+          <a href="#spec-problem">Problem</a>
+          <a href="#spec-users">Users &amp; jobs</a>
+          <a href="#spec-goals">Goals &amp; non-goals</a>
+          <a href="#spec-how">How it works</a>
+          <a href="#spec-reqs">Requirements</a>
+          <a href="#spec-eval">Evaluation plan</a>
+          <a href="#spec-metrics">Success metrics</a>
+          <a href="#spec-risks">Guardrails &amp; risks</a>
+          <a href="#spec-rollout">Rollout</a>
+          <a href="#spec-questions">Open questions</a>
+        </nav>
+
+        <div class="spec-body">
+          <section id="spec-summary">
+            <span class="eyebrow">01 · Summary</span>
+            <h2>Summary</h2>
+            <p>While embedded with NodeOps, a validator and node operator, I built an internal research agent that found protocols matching the team's criteria and reported the specifics we cared about. Protocol Scout is how I would turn that tool into a product.</p>
+            <p>A BD or research team defines what a good partner network looks like. The agent scans docs, blogs, X and announcements on a schedule, extracts the facts that matter to an operator, scores each protocol against the team's weights and <strong>refuses to show any claim without a source</strong>. A person reviews the ranked list, shortlists or dismisses with a reason, and those decisions tune the next run. The output is a weekly digest the team can act on.</p>
+          </section>
+
+          <section id="spec-problem">
+            <span class="eyebrow">02 · Problem</span>
+            <h2>Problem (hypothesis)</h2>
+            <p><strong>Hypothesis:</strong> for a node operator, finding new networks to work with is manual, scattered across docs, X and announcements, and easy to miss early. The best partner slots, like genesis validator sets, open before a network is loud, so timing matters as much as fit.</p>
+            <ul>
+              <li><strong>Scattered signal.</strong> Team, funding, mainnet dates and validator rules live in different places and change often.</li>
+              <li><strong>Repeated work.</strong> Each analyst rebuilds the same checklist per protocol, and the result sits in a doc nobody reopens.</li>
+              <li><strong>Loudness bias.</strong> Projects with big social reach get attention first, even when quieter ones fit the operator better.</li>
+              <li><strong>No shared criteria.</strong> BD, research and ops judge fit differently, so prioritisation turns into debate instead of a decision.</li>
+            </ul>
+            <p>These are assumptions to validate in discovery interviews and in the shadow-mode phase of the rollout, not findings.</p>
+          </section>
+
+          <section id="spec-users">
+            <span class="eyebrow">03 · Users &amp; jobs</span>
+            <h2>Users &amp; jobs to be done</h2>
+            <div class="jobs">
+              <div class="panel job"><h3>BD lead</h3><p>Decides which networks to approach and when. Needs a short, defensible list each week.</p><p class="q">"Tell me who to reach out to this week and why."</p></div>
+              <div class="panel job"><h3>Research analyst</h3><p>Checks the details behind each candidate. Needs facts with sources, not summaries to re-verify.</p><p class="q">"Show me where each claim came from so I can trust it."</p></div>
+              <div class="panel job"><h3>Ops lead</h3><p>Plans node capacity and hardware. Needs mainnet timing and validator requirements early.</p><p class="q">"What is coming in the next two quarters, and what will it need?"</p></div>
+            </div>
+          </section>
+
+          <section id="spec-goals">
+            <span class="eyebrow">04 · Goals</span>
+            <h2>Goals &amp; non-goals</h2>
+            <div class="two">
+              <div class="panel"><h3>Goals</h3><ul>
+                <li>Surface relevant protocols earlier than manual research does.</li>
+                <li>Make every claim traceable to a source a person can open.</li>
+                <li>Give BD, research and ops one shared, weighted definition of fit.</li>
+                <li>Cut the time an analyst spends on first-pass research.</li>
+              </ul></div>
+              <div class="panel"><h3>Non-goals</h3><ul>
+                <li>Automatic outreach or messaging on the team's behalf.</li>
+                <li>Token price prediction or investment recommendations.</li>
+                <li>Replacing human judgement on who to partner with.</li>
+                <li>A general crypto news feed. Market news stays in a separate bot.</li>
+              </ul></div>
+            </div>
+          </section>
+
+          <section id="spec-how">
+            <span class="eyebrow">05 · How it works</span>
+            <h2>How it works</h2>
+            <p>A scheduled pipeline with one hard gate and one human step. Nothing reaches the digest unless it passed the citation check and a person shortlisted it.</p>
+            <ol class="flow" aria-label="Pipeline steps">
+              <li><b>Sources</b><span>Docs, blogs, X, announcements, repos, explorers. Allowlisted per workspace.</span></li>
+              <li><b>Extraction</b><span>LLM pulls structured fields: team, funding, mainnet date, staking model, validator rules.</span></li>
+              <li><b>Scoring</b><span>Sub-score per criterion, then a weighted average using the team's weights.</span></li>
+              <li class="gate"><b>Citation check</b><span>Each claim must map to a fetched source span. No source, no claim.</span></li>
+              <li class="human"><b>Human review</b><span>Analyst shortlists or dismisses with a reason. Digest goes out weekly.</span></li>
+              <li><b>Feedback</b><span>Decisions and reasons suggest weight changes for the next run.</span></li>
+            </ol>
+            <div class="loop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg><span><strong>Feedback loop:</strong> step 06 proposes new weights for step 03. A person approves weight changes; the model never changes them silently.</span></div>
+            <div class="legend"><span class="g"><i></i>Hard gate</span><span class="h"><i></i>Human decision</span></div>
+          </section>
+
+          <section id="spec-reqs">
+            <span class="eyebrow">06 · Requirements</span>
+            <h2>Requirements</h2>
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th>Requirement</th><th>Priority</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>Weighted criteria builder</td><td><span class="pill ok">Must</span></td><td>Six default criteria, 0-5 weights, saved per workspace.</td></tr>
+                <tr><td>Source citation on every claim</td><td><span class="pill ok">Must</span></td><td>Claims without a matching source span are dropped before display.</td></tr>
+                <tr><td>Ranked results with score breakdown</td><td><span class="pill ok">Must</span></td><td>Show weight times sub-score per criterion so the score is explainable.</td></tr>
+                <tr><td>Shortlist and dismiss with reason</td><td><span class="pill ok">Must</span></td><td>Reasons are a fixed list plus "Other" to keep feedback usable.</td></tr>
+                <tr><td>Exclude already contacted</td><td><span class="pill ok">Must</span></td><td>Reads from a simple contacted list; CRM sync comes later.</td></tr>
+                <tr><td>Weekly digest to Slack or email</td><td><span class="pill info">Should</span></td><td>Shortlist only, each item with top reasons and source count.</td></tr>
+                <tr><td>Confidence label per claim</td><td><span class="pill info">Should</span></td><td>Lower for single social posts, higher for official docs.</td></tr>
+                <tr><td>Change alerts on shortlisted protocols</td><td><span class="pill info">Should</span></td><td>For example a mainnet date moves or the validator set opens.</td></tr>
+                <tr><td>Suggested weight changes from feedback</td><td><span class="pill warn">Could</span></td><td>Shown as a proposal a person accepts or rejects.</td></tr>
+                <tr><td>CRM integration</td><td><span class="pill warn">Could</span></td><td>Push shortlisted protocols as leads.</td></tr>
+              </tbody>
+            </table></div>
+          </section>
+
+          <section id="spec-eval">
+            <span class="eyebrow">07 · Evaluation</span>
+            <h2>Evaluation plan</h2>
+            <p>Before any team relies on it, the agent runs against a labelled set: a few weeks of protocols the analysts already researched by hand, with their own shortlist decisions.</p>
+            <ul>
+              <li><strong>Precision@10 vs analyst picks.</strong> Of the top 10 the agent ranks, how many did analysts independently shortlist.</li>
+              <li><strong>% claims with a valid source.</strong> Sampled claims are checked by a person: does the cited source actually say this.</li>
+              <li><strong>False-positive rate.</strong> Share of top-10 results analysts dismiss as "not a fit".</li>
+              <li><strong>Analyst time saved.</strong> Time for a weekly first pass with the tool vs without, self-reported and logged.</li>
+            </ul>
+            <p>The same eval set is reused whenever the prompt, model or extraction schema changes, so regressions show up before users see them.</p>
+          </section>
+
+          <section id="spec-metrics">
+            <span class="eyebrow">08 · Metrics</span>
+            <h2>Success metrics (targets)</h2>
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th>Metric</th><th>Target</th><th>Why</th></tr></thead>
+              <tbody>
+                <tr><td>Precision@10 vs analyst picks</td><td>Target: 6 of 10 or better</td><td>The list must be worth reading before anyone opens it weekly.</td></tr>
+                <tr><td>Claims with a valid source</td><td>Target: 100% cited, 95%+ valid on spot check</td><td>Trust is the product. One invented fact undoes weeks of use.</td></tr>
+                <tr><td>False-positive rate in top 10</td><td>Target: under 30%</td><td>Too much noise and analysts go back to manual research.</td></tr>
+                <tr><td>Analyst time on weekly first pass</td><td>Target: half of the manual baseline</td><td>Time saved goes into judgement and outreach.</td></tr>
+                <tr><td>Weekly digest opened by BD</td><td>Target: 4 of 4 weeks in pilot</td><td>Shows the digest is part of the routine, not a novelty.</td></tr>
+                <tr><td>Cost per run</td><td>Target: within a budget agreed with ops</td><td>Keeps the tool cheaper than the hours it replaces.</td></tr>
+              </tbody>
+            </table></div>
+          </section>
+
+          <section id="spec-risks">
+            <span class="eyebrow">09 · Guardrails</span>
+            <h2>Guardrails &amp; risks</h2>
+            <ul>
+              <li><strong>Hallucination.</strong> No claim without a source. Extraction returns a source span with each field, a separate check confirms the span supports the claim, and unsupported claims are dropped, not softened.</li>
+              <li><strong>Stale data.</strong> Every claim carries a fetched date. Claims older than a set window are flagged, and mainnet dates are re-checked each run.</li>
+              <li><strong>Bias toward loud projects on X.</strong> Social posts get lower confidence and cannot be the only source for team or funding. Ecosystem traction is one criterion among six, and teams can weight it to zero.</li>
+              <li><strong>Cost per run.</strong> Cache unchanged sources, only re-extract pages that changed, and use a smaller model for triage before full extraction.</li>
+              <li><strong>Model choice trade-off.</strong> Keep the model behind one interface and compare OpenAI, Claude and Grok on the same eval set. Grok has native access to X, which helps the social side; the others are strong candidates for long-document extraction and structured output. Pick per step on measured precision, citation validity and cost, not on brand.</li>
+            </ul>
+          </section>
+
+          <section id="spec-rollout">
+            <span class="eyebrow">10 · Rollout</span>
+            <h2>Rollout</h2>
+            <ul>
+              <li><strong>Phase 0, shadow mode.</strong> The agent runs alongside manual research for a few weeks. Compare its ranking with analyst picks; nobody acts on it yet.</li>
+              <li><strong>Phase 1, BD pilot.</strong> One BD lead and one analyst use the shortlist and weekly digest. Weekly check-in on misses and false positives.</li>
+              <li><strong>Phase 2, feedback loop.</strong> Dismiss reasons start proposing weight changes. Add change alerts on shortlisted protocols.</li>
+              <li><strong>Phase 3, wider use.</strong> More sources, CRM sync and workspaces for other teams, only if Phase 1 targets hold.</li>
+            </ul>
+          </section>
+
+          <section id="spec-questions">
+            <span class="eyebrow">11 · Open questions</span>
+            <h2>Open questions</h2>
+            <ul>
+              <li>Which sources do analysts trust enough to count as "high confidence", and who maintains that list?</li>
+              <li>Should weights be shared across the team or kept per person, with a team default?</li>
+              <li>How early is too early: is a protocol with no testnet worth scoring at all?</li>
+              <li>What is the right budget per run, and does it change with the number of tracked protocols?</li>
+              <li>How do we handle a protocol that asks not to be tracked?</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="pfoot">
+  <div class="wrap">
+    <span>© 2026 Aayush Mahapatra</span>
+    <a href="../../index.html#projects">Back to portfolio</a>
+  </div>
+</footer>
+
+<script>
+/* scoring:start */
+var CRITERIA = [
+  { key: 'team', label: 'Team credibility', def: 4 },
+  { key: 'funding', label: 'Funding stage', def: 3 },
+  { key: 'mainnet', label: 'Mainnet timing', def: 4 },
+  { key: 'staking', label: 'Staking/validator model fit', def: 5 },
+  { key: 'openness', label: 'Validator set openness', def: 3 },
+  { key: 'traction', label: 'Ecosystem traction', def: 2 }
+];
+var CHAINS = ['L1', 'L2', 'Restaking', 'Data availability'];
+
+// Fictional protocols. Sub-scores 0-100 per criterion; evidence: [claim, source, confidence].
+var PROTOCOLS = [
+  { id: 'halcyon', name: 'Halcyon Network', type: 'L1', contacted: false, tagline: 'General-purpose L1 with operator-run validators',
+    s: { team: 88, funding: 82, mainnet: 90, staking: 85, openness: 60, traction: 70 },
+    e: { team: ['Founders previously shipped two consensus clients; 18 engineers listed', 'sample docs', 'high'],
+         funding: ['Series A closed this quarter, runway stated as 30 months', 'sample blog', 'high'],
+         mainnet: ['Mainnet set for Q1 2027, incentivised testnet live now', 'sample announcement', 'high'],
+         staking: ['Delegated PoS, 21-day unbonding, commission set by each operator', 'sample docs', 'high'],
+         openness: ['Genesis set capped at 80 validators, selected by application', 'sample docs', 'medium'],
+         traction: ['Around 40 teams building on testnet per ecosystem page', 'sample blog', 'medium'] } },
+  { id: 'larkspur', name: 'Larkspur', type: 'Restaking', contacted: false, tagline: 'Restaking layer for shared security services',
+    s: { team: 72, funding: 90, mainnet: 65, staking: 92, openness: 88, traction: 55 },
+    e: { team: ['Team of 11; lead researcher wrote the slashing design paper', 'sample docs', 'medium'],
+         funding: ['Seed extension and strategic round announced with amounts', 'sample announcement', 'high'],
+         mainnet: ['Mainnet planned for mid 2027, no fixed date yet', 'sample X post', 'low'],
+         staking: ['Operators opt in per service and earn per secured service', 'sample docs', 'high'],
+         openness: ['Permissionless operator registration with a minimum bond', 'sample docs', 'high'],
+         traction: ['Six services on the launch partner list', 'sample blog', 'medium'] } },
+  { id: 'quartz', name: 'Quartz', type: 'Data availability', contacted: false, tagline: 'Data availability layer for rollups',
+    s: { team: 80, funding: 70, mainnet: 85, staking: 78, openness: 92, traction: 40 },
+    e: { team: ['Core team from a storage research lab; 9 named contributors', 'sample docs', 'medium'],
+         funding: ['Seed round closed; Series A mentioned but unconfirmed', 'sample X post', 'low'],
+         mainnet: ['Mainnet scheduled for Q4 2026 with a public launch checklist', 'sample docs', 'high'],
+         staking: ['Full node operators earn per blob served', 'sample docs', 'high'],
+         openness: ['Open validator set 90 days after launch, no allowlist', 'sample docs', 'high'],
+         traction: ['Two rollups announced test integrations', 'sample announcement', 'medium'] } },
+  { id: 'tessera', name: 'Tessera', type: 'L2', contacted: true, tagline: 'Consumer-focused L2 with a single sequencer today',
+    s: { team: 65, funding: 60, mainnet: 95, staking: 45, openness: 50, traction: 88 },
+    e: { team: ['Core team of 6, two with prior sequencer work', 'sample docs', 'medium'],
+         funding: ['Pre-seed only, next raise in progress', 'sample blog', 'medium'],
+         mainnet: ['Mainnet live; sequencer decentralisation on the roadmap', 'sample docs', 'high'],
+         staking: ['No operator role until a later phase', 'sample docs', 'high'],
+         openness: ['Operator set not defined yet', 'sample docs', 'medium'],
+         traction: ['High daily active wallets on a public dashboard', 'sample explorer', 'high'] } },
+  { id: 'meridian', name: 'Meridian', type: 'L1', contacted: false, tagline: 'Well-funded L1, still on devnet',
+    s: { team: 92, funding: 95, mainnet: 40, staking: 80, openness: 55, traction: 62 },
+    e: { team: ['Founders with two prior exits; advisors listed with roles', 'sample docs', 'high'],
+         funding: ['Large Series B announced, treasury disclosed', 'sample announcement', 'high'],
+         mainnet: ['Mainnet not before late 2027; still on devnet', 'sample blog', 'high'],
+         staking: ['Nominated PoS with an operator self-bond requirement', 'sample docs', 'medium'],
+         openness: ['Foundation picks the first set; opening planned later', 'sample blog', 'medium'],
+         traction: ['Hackathon drew strong developer sign-ups', 'sample X post', 'low'] } },
+  { id: 'vantage', name: 'Vantage', type: 'Restaking', contacted: false, tagline: 'Operator-first restaking protocol',
+    s: { team: 55, funding: 50, mainnet: 70, staking: 90, openness: 95, traction: 35 },
+    e: { team: ['Pseudonymous team, verifiable only through repo history', 'sample GitHub', 'low'],
+         funding: ['Community round only, no institutional backing disclosed', 'sample blog', 'medium'],
+         mainnet: ['Testnet phase 2 live, mainnet targeted for early 2027', 'sample docs', 'medium'],
+         staking: ['Clear node requirements and operator reward schedule', 'sample docs', 'high'],
+         openness: ['Fully permissionless operator set, no cap', 'sample docs', 'high'],
+         traction: ['Limited on-chain activity so far', 'sample explorer', 'medium'] } },
+  { id: 'orbital', name: 'Orbital', type: 'L2', contacted: false, tagline: 'ZK rollup with a planned prover network',
+    s: { team: 70, funding: 85, mainnet: 60, staking: 55, openness: 40, traction: 92 },
+    e: { team: ['Team of 15; CTO previously led a rollup client team', 'sample docs', 'medium'],
+         funding: ['Series A closed with strategic investors', 'sample announcement', 'high'],
+         mainnet: ['Mainnet live; prover network launch date unclear', 'sample docs', 'medium'],
+         staking: ['Provers paid per proof; hardware needs are high', 'sample docs', 'medium'],
+         openness: ['Prover set is allowlisted for now', 'sample docs', 'high'],
+         traction: ['High TVL and app count on a public dashboard', 'sample explorer', 'high'] } },
+  { id: 'nimbus', name: 'Nimbus', type: 'Data availability', contacted: true, tagline: 'Sampling-based DA network',
+    s: { team: 60, funding: 45, mainnet: 88, staking: 70, openness: 80, traction: 50 },
+    e: { team: ['Team of 8 with named academic advisors', 'sample docs', 'medium'],
+         funding: ['Grant funded; no seed round announced', 'sample blog', 'medium'],
+         mainnet: ['Mainnet set for next quarter per latest update', 'sample announcement', 'high'],
+         staking: ['Validators plus sampling nodes, rewards in native token', 'sample docs', 'high'],
+         openness: ['Open set above a stake threshold', 'sample docs', 'high'],
+         traction: ['One integration announced, few apps yet', 'sample announcement', 'medium'] } },
+  { id: 'cobalt', name: 'Cobalt', type: 'L1', contacted: false, tagline: 'DPoS L1 aiming for mainnet within two quarters',
+    s: { team: 78, funding: 65, mainnet: 75, staking: 88, openness: 72, traction: 58 },
+    e: { team: ['Engineering team of 20; founders public with track records', 'sample docs', 'high'],
+         funding: ['Seed and Series A disclosed', 'sample blog', 'high'],
+         mainnet: ['Mainnet targeted within two quarters', 'sample docs', 'medium'],
+         staking: ['Operators earn block rewards plus fees, standard DPoS', 'sample docs', 'high'],
+         openness: ['Set capped at 100, rotates by stake', 'sample docs', 'high'],
+         traction: ['Moderate developer activity in public repos', 'sample GitHub', 'medium'] } },
+  { id: 'saffron', name: 'Saffron', type: 'L2', contacted: false, tagline: 'Community-led L2 with a shared sequencer plan',
+    s: { team: 50, funding: 72, mainnet: 55, staking: 62, openness: 68, traction: 80 },
+    e: { team: ['Mostly anonymous team, two public contributors', 'sample X post', 'low'],
+         funding: ['Seed round announced in a social post only', 'sample X post', 'low'],
+         mainnet: ['Roadmap lists mainnet without a date', 'sample docs', 'low'],
+         staking: ['Shared sequencer role planned for operators', 'sample blog', 'medium'],
+         openness: ['Open to staked operators once live', 'sample docs', 'medium'],
+         traction: ['Active community and quest campaigns', 'sample X post', 'medium'] } }
+];
+
+// Weighted average of sub-scores, 0-100. All-zero weights give 0.
+function scoreProtocol(p, w) {
+  var num = 0, den = 0;
+  CRITERIA.forEach(function (c) {
+    var wi = Math.max(0, Math.min(5, Number(w[c.key]) || 0));
+    num += wi * p.s[c.key];
+    den += wi * 100;
+  });
+  return den ? Math.round((num / den) * 100) : 0;
+}
+
+// Per-criterion contribution, strongest first.
+function contributions(p, w) {
+  return CRITERIA.map(function (c) {
+    var wi = Number(w[c.key]) || 0;
+    return { key: c.key, label: c.label, w: wi, s: p.s[c.key], v: wi * p.s[c.key] };
+  }).sort(function (a, b) { return (b.v - a.v) || (b.s - a.s); });
+}
+
+function rankProtocols(list, w, f) {
+  return list
+    .filter(function (p) { return f.types.indexOf(p.type) !== -1 && !(f.excl && p.contacted); })
+    .map(function (p) { return { p: p, score: scoreProtocol(p, w) }; })
+    .sort(function (a, b) { return (b.score - a.score) || a.p.name.localeCompare(b.p.name); });
+}
+/* scoring:end */
+
+(function () {
+  initThemeToggle(document.getElementById('theme'));
+  var $ = function (id) { return document.getElementById(id); };
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var ICON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+  var REASONS = ['Already in talks', 'Not a fit for our infra', 'Too early', 'Weak evidence', 'Other'];
+  var CONF = { high: 'ok', medium: 'info', low: 'warn' };
+
+  function defaults() { var w = {}; CRITERIA.forEach(function (c) { w[c.key] = c.def; }); return w; }
+  var state = {
+    w: defaults(),
+    f: { types: CHAINS.slice(), excl: true },
+    applied: null,
+    ranking: [],
+    prevRanks: null,
+    shortlist: ['quartz'],
+    dismissed: { saffron: 'Weak evidence' },
+    running: false,
+    fmt: 'slack',
+    openDismiss: null
+  };
+  function snapshot() { return JSON.stringify({ w: state.w, t: state.f.types.slice().sort(), e: state.f.excl }); }
+  function byId(id) { return PROTOCOLS.filter(function (p) { return p.id === id; })[0]; }
+  function scoreOf(id) { var r = state.ranking.filter(function (x) { return x.p.id === id; })[0]; return r ? r.score : scoreProtocol(byId(id), state.w); }
+
+  /* ---------- Criteria controls ---------- */
+  var weightsEl = $('weights');
+  weightsEl.innerHTML = CRITERIA.map(function (c) {
+    return '<div class="wrow"><div class="top"><label for="w-' + c.key + '">' + c.label + '</label>' +
+      '<output id="o-' + c.key + '" for="w-' + c.key + '">' + c.def + '/5</output></div>' +
+      '<input type="range" id="w-' + c.key + '" min="0" max="5" step="1" value="' + c.def + '" data-key="' + c.key + '">' +
+      '</div>';
+  }).join('');
+  weightsEl.addEventListener('input', function (e) {
+    var k = e.target.getAttribute('data-key'); if (!k) return;
+    state.w[k] = Number(e.target.value);
+    paintWeight(k);
+    syncPending();
+  });
+  function paintWeight(k) {
+    var o = $('o-' + k); o.textContent = state.w[k] + '/5';
+    o.classList.toggle('zero', state.w[k] === 0);
+    $('w-' + k).setAttribute('aria-valuetext', state.w[k] + ' of 5');
+  }
+  CRITERIA.forEach(function (c) { paintWeight(c.key); });
+
+  var chainsEl = $('chains');
+  chainsEl.innerHTML = CHAINS.map(function (t) {
+    return '<button type="button" class="chip" aria-pressed="true" data-type="' + t + '">' + ICON_CHECK + t + '</button>';
+  }).join('');
+  chainsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    var t = b.getAttribute('data-type'), i = state.f.types.indexOf(t);
+    if (i === -1) state.f.types.push(t); else state.f.types.splice(i, 1);
+    b.setAttribute('aria-pressed', i === -1 ? 'true' : 'false');
+    syncPending();
+  });
+  $('excl').addEventListener('change', function (e) { state.f.excl = e.target.checked; syncPending(); });
+  $('resetBtn').addEventListener('click', function () {
+    state.w = defaults(); state.f = { types: CHAINS.slice(), excl: true };
+    CRITERIA.forEach(function (c) { $('w-' + c.key).value = c.def; paintWeight(c.key); });
+    Array.prototype.forEach.call(chainsEl.children, function (b) { b.setAttribute('aria-pressed', 'true'); });
+    $('excl').checked = true;
+    syncPending();
+  });
+  function syncPending() {
+    var dirty = snapshot() !== state.applied;
+    $('pending').hidden = !dirty; $('synced').hidden = dirty;
+  }
+
+  /* ---------- Run log ---------- */
+  var logEl = $('log');
+  function steps(n) {
+    var cited = n * 3;
+    var types = state.f.types.length ? state.f.types.join(', ') : 'none';
+    var active = CRITERIA.filter(function (c) { return state.w[c.key] > 0; }).length;
+    return [
+      ['load', 'Loading criteria: ' + active + ' weighted, chains: ' + types, 'ok'],
+      ['scan', 'Scanning 42 sources: docs, blogs, X, announcements', 'ok'],
+      ['find', 'Found 10 candidate protocols, ' + n + ' after filters', 'ok'],
+      ['extract', 'Extracting team and funding details', 'ok'],
+      ['extract', 'Reading validator and staking docs', 'ok'],
+      ['score', 'Scoring against your criteria', 'ok'],
+      ['verify', 'Checking every claim has a source: ' + cited + '/' + cited + ' cited', 'ok'],
+      ['rank', n ? 'Ranked ' + n + ' protocols, ready for review' : 'No protocols match these filters', n ? 'done' : 'warn']
+    ];
+  }
+  function logLine(i, s) {
+    var t = (0.4 + i * 0.9).toFixed(1);
+    var d = document.createElement('div'); d.className = 'line';
+    d.innerHTML = '<span class="t">00:' + (t < 10 ? '0' : '') + t + '</span><span class="p">' + s[0] + '</span><span class="k">' + s[1] + '</span><span class="s' + (s[2] === 'warn' ? ' w' : '') + '">' + s[2] + '</span>';
+    logEl.appendChild(d);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function setProgress(pct) {
+    $('progFill').style.width = pct + '%';
+    $('prog').setAttribute('aria-valuenow', String(Math.round(pct)));
+  }
+
+  function run(instant) {
+    if (state.running) return;
+    var next = rankProtocols(PROTOCOLS, state.w, state.f);
+    var list = steps(next.length);
+    state.prevRanks = {};
+    state.ranking.forEach(function (r, i) { state.prevRanks[r.p.id] = i + 1; });
+    if (!state.ranking.length) state.prevRanks = null;
+    logEl.innerHTML = '';
+    var finish = function () {
+      state.running = false;
+      state.ranking = next;
+      state.applied = snapshot();
+      $('runBtn').disabled = false;
+      $('runState').textContent = 'complete'; $('runState').classList.remove('busy');
+      $('results').setAttribute('aria-busy', 'false');
+      if (!instant) $('lastRun').textContent = 'Last run: just now';
+      syncPending();
+      renderAll();
+      if (!instant) {
+        var top = visible()[0];
+        $('announce').textContent = 'Scout run complete. ' + next.length + ' protocols ranked.' + (top ? ' Top result: ' + top.p.name + ', score ' + top.score + '.' : '');
+      }
+    };
+    if (instant || reduce.matches) {
+      list.forEach(function (s, i) { logLine(i, s); });
+      setProgress(100);
+      finish();
+      return;
+    }
+    state.running = true;
+    $('runBtn').disabled = true;
+    $('runState').textContent = 'running'; $('runState').classList.add('busy');
+    $('results').setAttribute('aria-busy', 'true');
+    setProgress(0);
+    var i = 0;
+    (function tick() {
+      logLine(i, list[i]);
+      i++;
+      setProgress((i / list.length) * 100);
+      if (i < list.length) setTimeout(tick, 360);
+      else setTimeout(finish, 320);
+    })();
+  }
+  $('runBtn').addEventListener('click', function () { run(false); });
+
+  /* ---------- Results ---------- */
+  function visible() {
+    return state.ranking.filter(function (r) { return state.shortlist.indexOf(r.p.id) === -1 && !state.dismissed[r.p.id]; });
+  }
+  function tier(s) { return s >= 85 ? 'Strong' : s >= 70 ? 'Solid' : 'Partial'; }
+  function barClass(s) { return s >= 75 ? 'hi' : s >= 60 ? '' : 'lo'; }
+
+  function card(r, rank) {
+    var p = r.p, w = state.w, con = contributions(p, w).filter(function (c) { return c.w > 0; });
+    var why = con.slice(0, 2).map(function (c) {
+      return '<li>' + ICON_CHECK + '<span><strong>' + tier(c.s) + ' ' + c.label.toLowerCase() + '</strong> (' + c.s + '/100) on a criterion you weighted ' + c.w + '/5</span></li>';
+    }).join('');
+    var ev = con.slice(0, 3).map(function (c) {
+      var e = p.e[c.key];
+      return '<li><span class="txt"><em>' + c.label + '</em>' + e[0] + '</span><span class="chips2"><span class="cite">' + ICON_LINK + 'Source: ' + e[1] + '</span><span class="pill tiny ' + CONF[e[2]] + '">' + e[2] + ' confidence</span></span></li>';
+    }).join('');
+    var bd = contributions(p, w).map(function (c) {
+      return '<div class="bd-row"><span class="nm">' + c.label + '</span><span>' + c.w + ' x ' + c.s + '</span><span class="mini" aria-hidden="true"><span style="width:' + c.s + '%"></span></span></div>';
+    }).join('');
+    var delta = '';
+    if (state.prevRanks) {
+      var prev = state.prevRanks[p.id];
+      if (!prev) delta = '<span class="delta up">new</span>';
+      else if (prev > rank) delta = '<span class="delta up" aria-label="Up ' + (prev - rank) + '">&#8593; ' + (prev - rank) + '</span>';
+      else if (prev < rank) delta = '<span class="delta down" aria-label="Down ' + (rank - prev) + '">&#8595; ' + (rank - prev) + '</span>';
+    }
+    var dismissUI = state.openDismiss === p.id
+      ? '<div class="dismiss-form"><div class="field"><label for="reason-' + p.id + '">Reason (optional)</label><select class="select" id="reason-' + p.id + '"><option value="">No reason</option>' +
+        REASONS.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></div>' +
+        '<button class="btn small" type="button" data-act="confirm" data-id="' + p.id + '">Confirm dismiss</button>' +
+        '<button class="btn small ghost" type="button" data-act="cancel" data-id="' + p.id + '">Cancel</button></div>'
+      : '<button class="btn small ok-btn" type="button" data-act="shortlist" data-id="' + p.id + '">Shortlist</button>' +
+        '<button class="btn small ghost" type="button" data-act="dismiss" data-id="' + p.id + '">Dismiss</button>';
+    return '<li class="panel rcard' + (rank === 1 ? ' top' : '') + '" id="card-' + p.id + '">' +
+      '<div class="rhead"><div class="rname"><span class="rank">#' + rank + '</span><div style="min-width:0">' +
+      '<h3>' + p.name + '</h3><p class="tagline">' + p.tagline + '</p>' +
+      '<div class="meta"><span class="pill tiny info">' + p.type + '</span>' + (p.contacted ? '<span class="pill tiny warn">Contacted</span>' : '') + delta + '</div></div></div>' +
+      '<div class="score"><b>' + r.score + '<small>/100</small></b><span class="bar ' + barClass(r.score) + '" role="img" aria-label="Score ' + r.score + ' out of 100"><span style="width:' + r.score + '%"></span></span></div></div>' +
+      (why ? '<div><p class="ev-h">Why it matched</p><ul class="why">' + why + '</ul></div>' : '') +
+      (ev ? '<div><p class="ev-h">Evidence</p><ul class="evid">' + ev + '</ul></div>' : '<p class="muted" style="margin:0;font-size:.85rem">Set at least one weight above 0 to score this protocol.</p>') +
+      '<details class="breakdown"><summary>Score breakdown</summary><div class="bd-grid">' + bd + '</div></details>' +
+      '<div class="actions">' + dismissUI + '</div></li>';
+  }
+
+  function renderResults() {
+    var all = state.ranking, vis = visible();
+    var rankMap = {}; all.forEach(function (r, i) { rankMap[r.p.id] = i + 1; });
+    $('results').innerHTML = vis.length
+      ? vis.map(function (r) { return card(r, rankMap[r.p.id]); }).join('')
+      : '<li class="empty">' + (all.length ? 'Everything is reviewed. Change criteria and run again to find more.' : 'No protocols match these filters. Turn on more chain types and run again.') + '</li>';
+    var sl = all.filter(function (r) { return state.shortlist.indexOf(r.p.id) !== -1; }).length;
+    var dm = all.filter(function (r) { return state.dismissed[r.p.id]; }).length;
+    $('resultsMeta').textContent = all.length + ' ranked · ' + vis.length + ' to review · ' + sl + ' shortlisted · ' + dm + ' dismissed';
+  }
+
+  $('results').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]'); if (!b) return;
+    var id = b.getAttribute('data-id'), act = b.getAttribute('data-act'), name = byId(id).name;
+    if (act === 'shortlist') {
+      state.shortlist.push(id); state.openDismiss = null;
+      $('announce').textContent = name + ' added to shortlist.';
+      renderAll(); focusAfter(id);
+    } else if (act === 'dismiss') {
+      state.openDismiss = id; renderResults();
+      var sel = $('reason-' + id); if (sel) sel.focus();
+    } else if (act === 'cancel') {
+      state.openDismiss = null; renderResults();
+      var btn = document.querySelector('#card-' + id + ' [data-act="dismiss"]'); if (btn) btn.focus();
+    } else if (act === 'confirm') {
+      state.dismissed[id] = $('reason-' + id).value || 'No reason given';
+      state.openDismiss = null;
+      $('announce').textContent = name + ' dismissed.';
+      renderAll(); focusAfter(id);
+    }
+  });
+  // Keep keyboard focus nearby after a card leaves the list.
+  var lastOrder = [];
+  function focusAfter(id) {
+    var vis = visible().map(function (r) { return r.p.id; });
+    var idx = lastOrder.indexOf(id), target = null;
+    for (var i = idx + 1; i < lastOrder.length && !target; i++) if (vis.indexOf(lastOrder[i]) !== -1) target = lastOrder[i];
+    for (var j = idx - 1; j >= 0 && !target; j--) if (vis.indexOf(lastOrder[j]) !== -1) target = lastOrder[j];
+    var el = target && document.querySelector('#card-' + target + ' [data-act="shortlist"]');
+    if (el) el.focus(); else $('sl-h').setAttribute('tabindex', '-1'), $('sl-h').focus();
+  }
+
+  /* ---------- Shortlist + dismissed ---------- */
+  function renderLists() {
+    $('slCount').textContent = state.shortlist.length;
+    $('shortlist').innerHTML = state.shortlist.length ? state.shortlist.map(function (id) {
+      var p = byId(id), s = scoreOf(id);
+      return '<li class="sitem"><span class="nm"><b>' + p.name + '</b><span>' + p.type + ' · score ' + s + '</span></span>' +
+        '<span class="r"><button class="btn small ghost" type="button" data-un="' + id + '" aria-label="Remove ' + p.name + ' from shortlist">Remove</button></span></li>';
+    }).join('') : '<li class="empty">Nothing shortlisted yet. Use Shortlist on a result.</li>';
+    var ds = Object.keys(state.dismissed);
+    $('dmCount').textContent = ds.length;
+    $('dismissed').innerHTML = ds.length ? ds.map(function (id) {
+      var p = byId(id);
+      return '<li class="sitem"><span class="nm"><b>' + p.name + '</b><span>' + state.dismissed[id] + '</span></span>' +
+        '<span class="r"><button class="btn small ghost" type="button" data-restore="' + id + '" aria-label="Restore ' + p.name + '">Restore</button></span></li>';
+    }).join('') : '<li class="muted" style="font-size:.82rem">No dismissed protocols.</li>';
+  }
+  document.querySelector('.slist').addEventListener('click', function (e) {
+    var un = e.target.closest('[data-un]'), rs = e.target.closest('[data-restore]');
+    if (un) { var id = un.getAttribute('data-un'); state.shortlist.splice(state.shortlist.indexOf(id), 1); $('announce').textContent = byId(id).name + ' removed from shortlist.'; renderAll(); $('sl-h').setAttribute('tabindex', '-1'); $('sl-h').focus(); }
+    if (rs) { var id2 = rs.getAttribute('data-restore'); delete state.dismissed[id2]; $('announce').textContent = byId(id2).name + ' restored to results.'; renderAll(); $('dismWrap').open = true; }
+  });
+
+  /* ---------- Digest ---------- */
+  document.querySelector('.seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-fmt]'); if (!b) return;
+    state.fmt = b.getAttribute('data-fmt');
+    Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    renderDigest();
+  });
+  function renderDigest() {
+    var items = state.shortlist.map(function (id) { return { p: byId(id), score: scoreOf(id) }; })
+      .sort(function (a, b) { return b.score - a.score; });
+    var slack = state.fmt === 'slack';
+    var head = slack
+      ? '<div class="msg-h"><span class="app-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg></span><span class="who"><b>Protocol Scout</b><span class="bot">APP</span><small>#bd-research · Mon 9:00</small></span></div>'
+      : '<div class="msg-h"><span class="who"><b>Subject: Weekly protocol shortlist, ' + items.length + ' to review</b><small>From: Protocol Scout · To: BD team list</small></span></div>';
+    var body = items.length
+      ? '<ol>' + items.map(function (x) {
+          var c = contributions(x.p, state.w).filter(function (k) { return k.w > 0; })[0];
+          var why = c ? x.p.e[c.key][0] : 'No weighted criteria set';
+          return '<li><strong>' + x.p.name + '</strong> (' + x.p.type + ') · score ' + x.score + '<br>' + why + '. 3 claims, 3 sources.</li>';
+        }).join('') + '</ol>'
+      : '<p>No protocols shortlisted this week. Shortlist a result to see it here.</p>';
+    var dm = Object.keys(state.dismissed).length;
+    $('digest').innerHTML = head +
+      '<p><strong>Week of 12 Oct 2026 (sample).</strong> Scanned 42 sources, ranked ' + state.ranking.length + ' protocols. ' + items.length + ' shortlisted, ' + dm + ' dismissed.</p>' +
+      body +
+      '<div class="foot"><span>Every claim links to its source</span><span class="fake-btn" aria-hidden="true">Open in Scout</span></div>';
+  }
+
+  function renderAll() {
+    lastOrder = visible().map(function (r) { return r.p.id; });
+    renderResults(); renderLists(); renderDigest();
+    lastOrder = visible().map(function (r) { return r.p.id; });
+  }
+
+  /* ---------- Tabs ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  function selectTab(name, focus) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-tab') === name;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      $('panel-' + t.getAttribute('data-tab')).hidden = !on;
+      if (on && focus) t.focus();
+    });
+  }
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'spec' || h.indexOf('spec-') === 0) selectTab('spec');
+    else if (h === 'prototype') selectTab('prototype');
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () {
+      var n = t.getAttribute('data-tab'); selectTab(n);
+      try { history.replaceState(null, '', '#' + n); } catch (e) {}
+    });
+    t.addEventListener('keydown', function (e) {
+      var k = e.key, j = null;
+      if (k === 'ArrowRight') j = (i + 1) % tabs.length;
+      else if (k === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+      else if (k === 'Home') j = 0; else if (k === 'End') j = tabs.length - 1;
+      if (j === null) return;
+      e.preventDefault(); tabs[j].click(); tabs[j].focus();
+    });
+  });
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+  if (location.hash.indexOf('#spec-') === 0) { var target = document.querySelector(location.hash); if (target) target.scrollIntoView(); }
+
+  /* ---------- First paint: a completed run with default criteria ---------- */
+  run(true);
+})();
+</script>
+</body>
+</html>

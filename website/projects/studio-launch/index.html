@@ -1,0 +1,1398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Studio Launch · Aayush Mahapatra</title>
+<meta name="description" content="Concept project by Aayush Mahapatra: a self-serve launch wizard that takes a music brand from sign-up to a live white-label storefront. Interactive prototype and product spec.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../../assets/base.css">
+<script src="../../assets/theme.js"></script>
+<style>
+  /* Page-specific styles. Theme colours come only from base.css variables.
+     The one exception is the studio brand colour (--brand) inside the preview. */
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  [hidden] { display: none !important; }
+
+  .tab-panel { padding-top: 2rem; }
+  .tab-panel:focus-visible { outline-offset: 6px; }
+
+  /* Intro strip above the prototype */
+  .proto-intro { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.25rem; }
+  .proto-intro > div { min-width: 0; max-width: 40rem; }
+  .proto-intro h2 { font-size: 1.35rem; letter-spacing: -0.02em; margin: 0 0 0.35rem; }
+  .proto-intro p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  .try { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; font-size: 0.85rem; color: var(--muted); min-width: 0; }
+  .try li { display: flex; gap: 0.5rem; align-items: baseline; }
+  .try li::before { content: "→"; font-family: var(--f-mono); color: var(--accent); flex: none; }
+
+  /* App shell */
+  .app { position: relative; overflow: hidden; box-shadow: var(--shadow); }
+  .app::before { content: ""; position: absolute; inset: -1px; pointer-events: none; border-radius: inherit; background: radial-gradient(40rem 16rem at 100% 0%, var(--glow-a), transparent 60%); opacity: 0.6; }
+  .app > * { position: relative; }
+  .app-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel-2) 85%, transparent); }
+  .app-id { display: flex; align-items: center; gap: 0.6rem; min-width: 0; flex-wrap: wrap; }
+  .app-logo { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--f-display); font-weight: 700; font-size: 1rem; }
+  .app-logo i { width: 22px; height: 22px; border-radius: 7px; background: conic-gradient(from 210deg, var(--accent), var(--warm), var(--accent)); display: block; }
+  .app-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .eta svg { width: 13px; height: 13px; }
+
+  .progress { height: 3px; background: var(--line); }
+  .progress span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--warm)); transition: width .35s ease; }
+
+  /* Stepper */
+  .stepper { list-style: none; margin: 0; padding: 0.85rem 1rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; border-bottom: 1px solid var(--line); }
+  .stepper li { min-width: 0; }
+  .st { width: 100%; display: flex; align-items: center; gap: 0.65rem; text-align: left; background: none; border: 0; padding: 0.45rem 0.5rem; border-radius: 10px; cursor: pointer; color: var(--muted); min-width: 0; }
+  .st:hover { background: var(--panel-2); color: var(--ink); }
+  .st .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-family: var(--f-mono); font-size: 0.78rem; background: var(--panel); transition: background .2s, box-shadow .2s, color .2s; }
+  .st .num svg { width: 14px; height: 14px; }
+  .st[aria-current="step"] { color: var(--ink); }
+  .st[aria-current="step"] .num { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: 0 0 0 4px var(--glow-a); }
+  .st.is-done .num { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+  .st.has-err .num { background: color-mix(in srgb, var(--bad) 12%, var(--panel)); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+  .st[aria-current="step"].is-done .num, .st[aria-current="step"].has-err .num { box-shadow: 0 0 0 4px var(--glow-a); }
+  .st-text { min-width: 0; display: grid; line-height: 1.25; }
+  .st-label { font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-sub { font-family: var(--f-mono); font-size: 0.68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 640px) {
+    .stepper { padding: 0.7rem 0.5rem; gap: 0.2rem; }
+    .st { flex-direction: column; text-align: center; gap: 0.3rem; padding: 0.35rem 0.1rem; }
+    .st-sub { display: none; }
+    .st-label { font-size: 0.74rem; }
+  }
+
+  /* Wizard + preview layout */
+  .app-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .wiz { padding: 1.5rem 1.25rem; min-width: 0; display: flex; flex-direction: column; }
+  .pv-col { padding: 1.25rem; min-width: 0; background: var(--bg-2); border-top: 1px solid var(--line); }
+  @media (min-width: 980px) {
+    .app-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+    .wiz { padding: 1.75rem 1.75rem; }
+    .pv-col { border-top: 0; border-left: 1px solid var(--line); padding: 1.5rem; }
+    .pv-sticky { position: sticky; top: 5.5rem; }
+  }
+  @media (max-width: 420px) { .wiz, .pv-col { padding-left: 1rem; padding-right: 1rem; } }
+
+  .step-head { margin-bottom: 1.25rem; }
+  .step-head .kicker { font-family: var(--f-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+  .step-head h3 { font-size: 1.4rem; letter-spacing: -0.02em; margin: 0.3rem 0 0.3rem; outline: none; }
+  .step-head p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+  .stack { display: grid; gap: 1.1rem; }
+  .grid2 { display: grid; gap: 0.8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid2 > * { min-width: 0; }
+  .field > * { min-width: 0; }
+  .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+  .label-row .count { font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); }
+  .label-row .count.over { color: var(--bad); }
+  .hint { margin: 0; font-size: 0.78rem; color: var(--muted); }
+  .err { margin: 0; font-size: 0.8rem; color: var(--bad); display: flex; gap: 0.4rem; align-items: flex-start; }
+  .err::before { content: "!"; flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; font-size: 0.68rem; font-weight: 700; font-family: var(--f-mono); color: var(--bad); border: 1px solid currentColor; }
+  .input[aria-invalid="true"], .affix:has(.input[aria-invalid="true"]) { border-color: var(--bad); }
+  .textarea { resize: vertical; min-height: 4.5rem; line-height: 1.45; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-size: 0.82rem; font-weight: 600; padding: 0; margin-bottom: 0.45rem; }
+
+  /* Input with suffix / prefix */
+  .affix { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); overflow: hidden; min-width: 0; }
+  .affix:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  .affix .input { border: 0; border-radius: 0; background: transparent; min-width: 0; flex: 1 1 auto; box-shadow: none; }
+  .affix .input:focus { box-shadow: none; }
+  .affix .fix { display: flex; align-items: center; padding: 0 0.7rem; font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); background: var(--panel); white-space: nowrap; flex: none; }
+  .affix .fix.pre { border-right: 1px solid var(--line); }
+  .affix .fix.post { border-left: 1px solid var(--line); }
+  .urlline { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); }
+  .urlline code { font-family: var(--f-mono); color: var(--ink); overflow-wrap: anywhere; }
+
+  /* Brand colour swatches */
+  .swatches { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+  .sw { position: relative; display: inline-flex; }
+  .sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .sw .chip { width: 34px; height: 34px; border-radius: 10px; background: var(--c); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--line); cursor: pointer; transition: transform .15s, box-shadow .15s; display: grid; place-items: center; }
+  .sw .chip:hover { transform: translateY(-1px); }
+  .sw input:checked + .chip { box-shadow: 0 0 0 2px var(--ink); }
+  .sw input:focus-visible + .chip { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .sw-custom { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.25rem 0.6rem 0.25rem 0.3rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+  .sw-custom.is-on { border-color: var(--ink); color: var(--ink); }
+  .sw-custom input[type="color"] { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; cursor: pointer; }
+  .sw-custom input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .sw-custom input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 7px; }
+  .sw-custom input[type="color"]::-moz-color-swatch { border: 0; border-radius: 7px; }
+  .hexval { font-family: var(--f-mono); font-size: 0.75rem; }
+
+  /* Drops editor */
+  .dlist { display: grid; gap: 0.85rem; }
+  .dcard { border: 1px solid var(--line); border-radius: 14px; padding: 1rem; background: var(--panel-2); display: grid; gap: 0.85rem; min-width: 0; }
+  .dcard-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .dcard-head .t { display: flex; align-items: center; gap: 0.55rem; font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  .dcard-head .t i { width: 18px; height: 18px; border-radius: 5px; display: block; background: linear-gradient(135deg, var(--brand-ui), color-mix(in srgb, var(--brand-ui) 40%, var(--warm))); }
+  .dcard .input, .split-row .input { background: var(--panel); }
+  .dcard .affix { background: var(--panel); }
+  .add-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+
+  /* Toggle switch */
+  .toggle-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .toggle-row > div { min-width: 0; }
+  .toggle-row label { font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+  .toggle-row p { margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--muted); }
+  .switch { appearance: none; -webkit-appearance: none; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .2s; border: 1px solid var(--line); }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+  .switch:checked { background: var(--accent); border-color: var(--accent); }
+  .switch:checked::after { transform: translateX(18px); background: var(--accent-ink); }
+
+  /* Chain choice */
+  .choices { display: grid; gap: 0.6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choice { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); cursor: pointer; min-width: 0; transition: border-color .15s, background .15s; }
+  .choice:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .choice:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel-2)); }
+  .choice input { accent-color: var(--accent); margin: 0.2rem 0 0; flex: none; }
+  .choice span { min-width: 0; display: grid; gap: 0.1rem; }
+  .choice b { font-size: 0.9rem; }
+  .choice small { font-size: 0.75rem; color: var(--muted); line-height: 1.4; }
+
+  .subpanel { border: 1px solid var(--line); border-radius: 14px; padding: 1rem; background: var(--panel-2); display: grid; gap: 0.85rem; min-width: 0; }
+  .subpanel-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+  .subpanel-head h4 { margin: 0; font-size: 0.95rem; font-family: var(--f-body); font-weight: 600; }
+  .note { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.78rem; color: var(--muted); padding: 0.6rem 0.75rem; border-radius: 10px; border: 1px dashed var(--line); }
+  .note svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--warm); }
+
+  /* Revenue split editor */
+  .split-cols, .split-row { display: grid; grid-template-columns: minmax(0, 1fr) 6.75rem 2.4rem; gap: 0.5rem; align-items: start; }
+  .split-cols { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .split-row { padding-bottom: 0.1rem; }
+  .split-row .err { grid-column: 1 / -1; }
+  .split-row .affix .input { text-align: right; padding-right: 0.3rem; }
+  .split-row .affix .fix { padding: 0 0.55rem; }
+  .rm { width: 2.4rem; height: 2.6rem; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+  .rm:hover:not(:disabled) { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
+  .rm:disabled { opacity: 0.4; cursor: not-allowed; }
+  .rm svg { width: 15px; height: 15px; }
+  .total { display: grid; gap: 0.5rem; padding: 0.8rem 0.9rem; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+  .total-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.85rem; }
+  .total-top b { font-family: var(--f-mono); font-size: 0.95rem; }
+  .bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--ok); border-radius: inherit; transition: width .25s ease, background .2s; }
+  .total.under .bar span { background: var(--warm); }
+  .total.over .bar span { background: var(--bad); }
+  .total.over, .total.under { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+
+  /* Review */
+  .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .checklist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+  .checklist li.bad { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+  .ck { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .ck svg { width: 14px; height: 14px; }
+  .ck.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  .ck.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+  .ck.info { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .ck.opt { color: var(--muted); background: var(--panel); border: 1px solid var(--line); }
+  .ck-text { min-width: 0; display: grid; }
+  .ck-text b { font-size: 0.88rem; font-weight: 600; }
+  .ck-text span { font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
+  .linkbtn { border: 0; background: none; padding: 0.3rem 0.4rem; border-radius: 7px; color: var(--accent); font-weight: 600; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+  .linkbtn:hover { text-decoration: underline; }
+  .launch-box { display: grid; gap: 0.6rem; margin-top: 0.25rem; }
+  .launch-hint { margin: 0; font-size: 0.8rem; color: var(--muted); }
+  .launch-hint.bad { color: var(--bad); }
+
+  .wiz-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: auto; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+  .wiz-body { margin-bottom: 1.5rem; }
+  .wiz-foot .right { display: flex; gap: 0.5rem; margin-left: auto; }
+  .kbd { font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); }
+  @media (max-width: 520px) { .kbd { display: none; } }
+
+  /* Launch progress + success */
+  .launching { display: grid; gap: 0.75rem; padding: 0.5rem 0; }
+  .lsteps { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+  .lsteps li { display: flex; align-items: center; gap: 0.7rem; font-size: 0.9rem; color: var(--muted); }
+  .lsteps li .ck { border: 1px solid var(--line); background: var(--panel-2); }
+  .lsteps li.on { color: var(--ink); }
+  .lsteps li.on .ck { border-color: var(--accent); }
+  .lsteps li.on .ck::after { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: spin .8s linear infinite; }
+  .lsteps li.done { color: var(--ink); }
+  .lsteps li.done .ck { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: transparent; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .success { display: grid; gap: 1rem; text-align: left; }
+  .success-badge { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 6%, transparent); }
+  .success-badge svg { width: 24px; height: 24px; }
+  .success h3 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; outline: none; }
+  .success p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+  .live-url { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.55rem 0.55rem 0.85rem; border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--line)); background: var(--panel-2); border-radius: 12px; min-width: 0; }
+  .live-url code { flex: 1; min-width: 0; font-family: var(--f-mono); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); flex: none; }
+  .next-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); }
+  .next-list li { display: flex; gap: 0.5rem; }
+  .next-list li::before { content: "○"; color: var(--accent); font-family: var(--f-mono); }
+  .success-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+  /* Live storefront preview */
+  .pv-label { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+  .pv-label .eyebrow { font-size: 0.7rem; }
+  .browser { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+  .browser-bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+  .dots { display: flex; gap: 5px; flex: none; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); display: block; }
+  .url { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.4rem; font-family: var(--f-mono); font-size: 0.74rem; padding: 0.3rem 0.6rem; border-radius: 7px; background: var(--bg); color: var(--muted); }
+  .url svg { width: 12px; height: 12px; flex: none; }
+  .url span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .url b { color: var(--ink); font-weight: 500; }
+  .pv-status { flex: none; }
+
+  #pv { --brand: #7C5CFF; --brand-ink: #ffffff; }
+  .sf { background: var(--bg); }
+  .sf-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0.9rem; background: color-mix(in srgb, var(--brand) 16%, var(--panel)); border-bottom: 2px solid var(--brand); transition: background .25s, border-color .25s; }
+  .sf-brand { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+  .sf-logo { width: 30px; height: 30px; border-radius: 9px; flex: none; display: grid; place-items: center; background: var(--brand); color: var(--brand-ink); font-family: var(--f-display); font-weight: 800; font-size: 0.75rem; transition: background .25s; }
+  .sf-name { font-family: var(--f-display); font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .sf-nav { display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: var(--muted); flex: none; }
+  .sf-nav .sf-navlinks { display: flex; gap: 0.75rem; }
+  @media (max-width: 420px) { .sf-nav .sf-navlinks { display: none; } }
+  .sf-chain { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--f-mono); font-size: 0.66rem; padding: 0.2rem 0.5rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--brand) 45%, var(--line)); color: var(--ink); background: var(--panel); white-space: nowrap; }
+  .sf-chain svg { width: 10px; height: 10px; }
+  .sf-hero { padding: 1.2rem 0.9rem 1rem; background: radial-gradient(28rem 12rem at 100% 0%, color-mix(in srgb, var(--brand) 28%, transparent), transparent 70%); }
+  .sf-hero small { font-family: var(--f-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .sf-hero h4 { font-family: var(--f-display); font-size: 1.35rem; line-height: 1.1; letter-spacing: -0.02em; margin: 0.3rem 0 0.35rem; overflow-wrap: anywhere; }
+  .sf-hero p { margin: 0; font-size: 0.8rem; color: var(--muted); max-width: 30rem; overflow-wrap: anywhere; }
+  .sf-hero p.empty { font-style: italic; opacity: 0.7; }
+  .sf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 0.7rem; padding: 0 0.9rem 0.9rem; }
+  .sf-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); display: flex; flex-direction: column; min-width: 0; }
+  .sf-art { position: relative; aspect-ratio: 1 / 1; overflow: hidden; }
+  .sf-ed, .sf-lock { position: absolute; top: 0.45rem; z-index: 2; font-family: var(--f-mono); font-size: 0.6rem; padding: 0.15rem 0.4rem; border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .sf-ed { left: 0.45rem; }
+  .sf-lock { right: 0.45rem; display: inline-flex; align-items: center; gap: 0.2rem; }
+  .sf-lock svg { width: 9px; height: 9px; }
+  .sf-info { padding: 0.6rem; display: grid; gap: 0.35rem; flex: 1; align-content: start; }
+  .sf-dname { font-weight: 600; font-size: 0.8rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .sf-dname.empty { color: var(--muted); font-style: italic; font-weight: 400; }
+  .sf-meta { display: flex; justify-content: space-between; gap: 0.4rem; font-family: var(--f-mono); font-size: 0.68rem; color: var(--muted); }
+  .sf-meta b { color: var(--ink); font-weight: 500; }
+  .sf-perk { font-size: 0.68rem; color: var(--muted); line-height: 1.35; padding: 0.35rem 0.45rem; border-radius: 7px; background: color-mix(in srgb, var(--brand) 10%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--brand) 25%, var(--line)); overflow-wrap: anywhere; }
+  .sf-buy { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 0.35rem; text-align: center; padding: 0.45rem 0.4rem; border-radius: 8px; background: var(--brand); color: var(--brand-ink); font-weight: 600; font-size: 0.74rem; transition: background .25s; }
+  .sf-buy svg { width: 12px; height: 12px; }
+  .sf-buy.alt { background: transparent; color: var(--ink); border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--line)); }
+  .sf-foot { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.6rem 0.9rem; border-top: 1px solid var(--line); font-family: var(--f-mono); font-size: 0.64rem; color: var(--muted); }
+
+  /* Collectible art: CSS only, driven by the brand colour */
+  .art-0 { background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 45%, var(--warm))); }
+  .art-0::before { content: ""; position: absolute; inset: 13%; border-radius: 50%; background: radial-gradient(circle, var(--brand) 0 17%, color-mix(in srgb, var(--bg) 92%, var(--brand)) 18% 20%, transparent 21%), repeating-radial-gradient(circle, color-mix(in srgb, var(--bg) 90%, var(--brand)) 0 2px, color-mix(in srgb, var(--bg) 74%, var(--brand)) 2px 4px); box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--bg) 80%, transparent); }
+  .art-0::after { content: ""; position: absolute; inset: 13%; border-radius: 50%; background: linear-gradient(120deg, transparent 40%, color-mix(in srgb, var(--ink) 14%, transparent) 50%, transparent 60%); }
+  .art-1 { background: conic-gradient(from 210deg at 30% 75%, var(--brand), color-mix(in srgb, var(--brand) 35%, var(--accent)), color-mix(in srgb, var(--brand) 50%, var(--warm)), var(--brand)); }
+  .art-1::before { content: ""; position: absolute; width: 44%; aspect-ratio: 1; right: 12%; top: 14%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--warm) 60%, var(--ink)), color-mix(in srgb, var(--warm) 75%, var(--brand))); box-shadow: 0 0 40px 6px color-mix(in srgb, var(--warm) 35%, transparent); }
+  .art-1::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--bg) 55%, transparent) 0 3px, transparent 3px 9px), linear-gradient(0deg, color-mix(in srgb, var(--bg) 70%, var(--brand)), transparent); }
+  .art-2 { background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 65%, var(--bg)), var(--brand) 70%, color-mix(in srgb, var(--brand) 60%, var(--accent))); }
+  .art-2::before { content: ""; position: absolute; inset: 22% 10%; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 75%, var(--brand)) 0 3px, transparent 3px 7px); -webkit-mask-image: radial-gradient(ellipse 50% 46% at 50% 50%, #000 35%, transparent 72%); mask-image: radial-gradient(ellipse 50% 46% at 50% 50%, #000 35%, transparent 72%); opacity: 0.85; }
+  .art-2::after { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; height: 1px; background: color-mix(in srgb, var(--ink) 50%, transparent); }
+
+  /* Spec extras */
+  .spec-lead { font-size: 1.05rem; }
+  .cards2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); margin-top: 1rem; }
+  .ucard { padding: 1.1rem 1.2rem; min-width: 0; }
+  .ucard h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
+  .ucard .role { font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent); }
+  .ucard ul { margin-top: 0.7rem; }
+  .flow { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .spec-body .flow li { max-width: none; padding: 1rem; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); display: grid; gap: 0.3rem; align-content: start; position: relative; }
+  .flow .n { font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent); }
+  .flow b { color: var(--ink); font-family: var(--f-display); font-size: 1.05rem; }
+  .flow span { font-size: 0.85rem; }
+  .goals { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+  .goals h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+  .prio { font-family: var(--f-mono); }
+  .tbl td .pill { margin-top: 0; }
+  .risk { display: grid; gap: 0.75rem; }
+  .risk .panel { padding: 1rem 1.15rem; min-width: 0; }
+  .risk h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+  .risk p { margin: 0; }
+  .risk p + p { margin-top: 0.4rem; }
+  .phase { display: grid; gap: 0.75rem; }
+  .phase .panel { padding: 1rem 1.15rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 1rem; }
+  .phase .tag { font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent); padding-top: 0.2rem; white-space: nowrap; }
+  .phase h3 { margin: 0; font-size: 1rem; }
+  .phase p { margin: 0.2rem 0 0; }
+  @media (max-width: 520px) { .phase .panel { grid-template-columns: 1fr; } }
+  .callout b { font-family: var(--f-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 0.25rem; }
+  .callout p { margin: 0; color: var(--ink); }
+
+  @media (max-width: 520px) { .split-cols, .split-row { grid-template-columns: minmax(0, 1fr) 5.4rem 2.4rem; } .split-row .affix .fix { padding: 0 0.4rem; } }
+  @media (max-width: 440px) { .brand > span:not(.mark) { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .lsteps li.on .ck::after { animation: none; } }
+</style>
+</head>
+<body>
+
+<nav class="pnav" aria-label="Project navigation">
+  <div class="wrap">
+    <a class="back" href="../../index.html#projects">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Back to portfolio
+    </a>
+    <div class="nav-right">
+      <a class="brand" href="../../index.html"><span class="mark">AM</span><span>Aayush Mahapatra</span></a>
+      <button class="icon-btn" id="theme" type="button" aria-label="Switch colour theme"></button>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+  <header class="phero">
+    <div class="wrap">
+      <span class="concept">Concept project · Prototype + spec</span>
+      <h1>Studio Launch</h1>
+      <p class="lede">A self-serve launch wizard that takes a music brand from sign-up to a live, branded storefront in one sitting, without waiting on a sales-led onboarding call.</p>
+      <div class="facts-row">
+        <span><b>Role:</b> Product lead (concept)</span>
+        <span><b>Type:</b> Interactive prototype + product spec</span>
+        <span><b>Grew out of:</b> TRAXX Studio</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Project views">
+        <button class="tab" role="tab" type="button" id="tab-prototype" data-tab="prototype" aria-controls="panel-prototype" aria-selected="true">Prototype</button>
+        <button class="tab" role="tab" type="button" id="tab-spec" data-tab="spec" aria-controls="panel-spec" aria-selected="false" tabindex="-1">Product spec</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- ============ PROTOTYPE ============ -->
+    <section class="tab-panel" role="tabpanel" id="panel-prototype" aria-labelledby="tab-prototype" tabindex="0">
+      <div class="proto-intro">
+        <div>
+          <h2>Launch a storefront in four steps</h2>
+          <p>Northlight Records is a fictional label, pre-filled so you can see a realistic setup. Edit anything and the storefront preview updates as you type.</p>
+        </div>
+        <ul class="try" aria-label="Things to try">
+          <li>Pick a new brand colour or rename the studio</li>
+          <li>Set a split to 25% to see live validation</li>
+          <li>Turn off card checkout and watch the buy button change</li>
+        </ul>
+      </div>
+
+      <div class="app panel" id="app">
+        <div class="app-bar">
+          <div class="app-id">
+            <span class="app-logo"><i aria-hidden="true"></i>Studio Launch</span>
+            <span class="sample-note">Sample data · prototype</span>
+          </div>
+          <div class="app-meta">
+            <span class="pill" id="step-count">Step 1 of 4</span>
+            <span class="pill info eta" id="eta" aria-live="polite">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span id="eta-text">~10 min left</span>
+            </span>
+          </div>
+        </div>
+        <div class="progress" aria-hidden="true"><span id="progress-fill"></span></div>
+
+        <nav aria-label="Launch steps">
+          <ol class="stepper" id="stepper">
+            <li><button type="button" class="st" data-action="goto" data-step="0" id="st-0"><span class="num">1</span><span class="st-text"><span class="st-label">Brand</span><span class="st-sub">Name, URL, colour</span></span></button></li>
+            <li><button type="button" class="st" data-action="goto" data-step="1" id="st-1"><span class="num">2</span><span class="st-text"><span class="st-label">Drops</span><span class="st-sub">What you sell</span></span></button></li>
+            <li><button type="button" class="st" data-action="goto" data-step="2" id="st-2"><span class="num">3</span><span class="st-text"><span class="st-label">Payments</span><span class="st-sub">Checkout, chain, splits</span></span></button></li>
+            <li><button type="button" class="st" data-action="goto" data-step="3" id="st-3"><span class="num">4</span><span class="st-text"><span class="st-label">Review</span><span class="st-sub">Check and launch</span></span></button></li>
+          </ol>
+        </nav>
+
+        <div class="app-grid">
+          <form class="wiz" id="wizard" novalidate autocomplete="off">
+            <div class="wiz-body">
+
+              <!-- Step 1: Brand -->
+              <div class="wstep" id="step-0" data-step="0">
+                <div class="step-head">
+                  <span class="kicker">Step 1 · Brand</span>
+                  <h3 tabindex="-1">Make it look like yours</h3>
+                  <p>Your storefront runs on your own name and address. You can connect a custom domain after launch.</p>
+                </div>
+                <div class="stack">
+                  <div class="field">
+                    <label for="brand-name">Studio name</label>
+                    <input class="input" id="brand-name" type="text" maxlength="60" aria-describedby="brand-name-err">
+                    <p class="err" id="brand-name-err" hidden></p>
+                  </div>
+
+                  <div class="field">
+                    <label for="brand-handle">Storefront handle</label>
+                    <div class="affix">
+                      <input class="input" id="brand-handle" type="text" inputmode="url" spellcheck="false" maxlength="40" aria-describedby="brand-handle-hint brand-handle-err">
+                      <span class="fix post" aria-hidden="true">.studio.example</span>
+                    </div>
+                    <div class="urlline" id="brand-handle-hint">
+                      <span>Your store:</span>
+                      <code id="handle-url">https://northlight.studio.example</code>
+                      <span class="pill ok" id="handle-status">Available</span>
+                    </div>
+                    <p class="err" id="brand-handle-err" hidden></p>
+                  </div>
+
+                  <fieldset>
+                    <legend>Brand colour</legend>
+                    <div class="swatches" id="swatches"></div>
+                    <p class="hint" style="margin-top:0.45rem">Used for your header, buttons and drop artwork. Pick a preset or set an exact hex.</p>
+                  </fieldset>
+
+                  <div class="field">
+                    <div class="label-row">
+                      <label for="brand-tagline">Tagline</label>
+                      <span class="count" id="tagline-count" aria-hidden="true">0 / 90</span>
+                    </div>
+                    <textarea class="textarea" id="brand-tagline" rows="2" maxlength="120" aria-describedby="brand-tagline-hint brand-tagline-err"></textarea>
+                    <p class="hint" id="brand-tagline-hint">One line under your name. Optional, but stores with a clear line feel less generic.</p>
+                    <p class="err" id="brand-tagline-err" hidden></p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 2: Drops -->
+              <div class="wstep" id="step-1" data-step="1" hidden>
+                <div class="step-head">
+                  <span class="kicker">Step 2 · Drops</span>
+                  <h3 tabindex="-1">Add your first drops</h3>
+                  <p>Start with one to three collectibles. Each one mints from your studio's own contract when someone buys it.</p>
+                </div>
+                <div class="dlist" id="drops"></div>
+                <div class="add-row" style="margin-top:0.9rem">
+                  <button type="button" class="btn ghost small" data-action="add-drop" id="add-drop">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Add drop
+                  </button>
+                  <span class="hint" id="drop-limit">Up to 3 drops at launch. Add more from your dashboard later.</span>
+                </div>
+              </div>
+
+              <!-- Step 3: Payments -->
+              <div class="wstep" id="step-2" data-step="2" hidden>
+                <div class="step-head">
+                  <span class="kicker">Step 3 · Payments</span>
+                  <h3 tabindex="-1">Decide how you get paid</h3>
+                  <p>Choose how fans check out, which chain your drops live on, and who receives each sale.</p>
+                </div>
+                <div class="stack">
+                  <div class="subpanel">
+                    <div class="toggle-row">
+                      <div>
+                        <label for="pay-card">Card checkout</label>
+                        <p id="pay-card-desc">Fans pay with a card and an email address. A custodial wallet is created for them, so no crypto setup is needed.</p>
+                      </div>
+                      <input type="checkbox" class="switch" id="pay-card" role="switch" aria-describedby="pay-card-desc">
+                    </div>
+                    <div class="note" id="card-off-note" hidden>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                      <span>Wallet-only checkout. Fans will need their own crypto wallet to buy, which usually means fewer first-time buyers.</span>
+                    </div>
+                  </div>
+
+                  <fieldset>
+                    <legend>Chain</legend>
+                    <div class="choices">
+                      <label class="choice" for="chain-polygon">
+                        <input type="radio" name="chain" id="chain-polygon" value="polygon">
+                        <span><b>Polygon</b><small>Low fees per mint. A good default for affordable drops.</small></span>
+                      </label>
+                      <label class="choice" for="chain-ethereum">
+                        <input type="radio" name="chain" id="chain-ethereum" value="ethereum">
+                        <span><b>Ethereum</b><small>Higher fees, widest collector reach. Suits premium editions.</small></span>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  <div class="subpanel">
+                    <div class="subpanel-head">
+                      <h4 id="splits-title">Revenue splits</h4>
+                      <button type="button" class="linkbtn" data-action="split-even">Split evenly</button>
+                    </div>
+                    <p class="hint" style="margin-top:-0.4rem">Every primary sale is divided between these recipients. Shares must add up to exactly 100%.</p>
+                    <div class="split-cols" aria-hidden="true"><span>Recipient</span><span style="text-align:right">Share</span><span></span></div>
+                    <div id="splits" role="group" aria-labelledby="splits-title" style="display:grid;gap:0.5rem"></div>
+                    <div class="add-row">
+                      <button type="button" class="btn ghost small" data-action="add-split" id="add-split">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                        Add recipient
+                      </button>
+                    </div>
+                    <div class="total" id="split-total" aria-live="polite">
+                      <div class="total-top"><span>Allocated</span><b id="split-sum">100%</b></div>
+                      <div class="bar" aria-hidden="true"><span id="split-bar"></span></div>
+                      <p class="err" id="split-total-err" hidden></p>
+                      <p class="hint" id="split-total-ok">All of each sale is accounted for.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 4: Review -->
+              <div class="wstep" id="step-3" data-step="3" hidden>
+                <div id="review-main">
+                  <div class="step-head">
+                    <span class="kicker">Step 4 · Review</span>
+                    <h3 tabindex="-1">Check everything, then go live</h3>
+                    <p>Anything marked red blocks launch. Optional items can wait until after you are live.</p>
+                  </div>
+                  <ul class="checklist" id="checklist" aria-label="Launch checklist"></ul>
+                  <div class="launch-box">
+                    <button type="button" class="btn" id="launch-btn" data-action="launch" aria-describedby="launch-hint">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+                      <span id="launch-label">Launch storefront</span>
+                    </button>
+                    <p class="launch-hint" id="launch-hint"></p>
+                  </div>
+                </div>
+
+                <div class="launching" id="launching" hidden aria-live="polite">
+                  <div class="step-head" style="margin-bottom:0.5rem">
+                    <span class="kicker">Launching</span>
+                    <h3 tabindex="-1" id="launching-title">Setting up your storefront</h3>
+                  </div>
+                  <ol class="lsteps" id="lsteps">
+                    <li><span class="ck" aria-hidden="true"></span><span>Deploying your collection contract</span></li>
+                    <li><span class="ck" aria-hidden="true"></span><span>Publishing storefront and drops</span></li>
+                    <li><span class="ck" aria-hidden="true"></span><span>Turning on checkout and splits</span></li>
+                  </ol>
+                </div>
+
+                <div class="success" id="success" hidden>
+                  <div class="success-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div>
+                  <h3 tabindex="-1" id="success-title">Northlight Records is live</h3>
+                  <p id="success-sub">Your storefront and 2 drops are published. In this prototype the launch is simulated: nothing was deployed or charged.</p>
+                  <div class="live-url">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <code id="success-url">https://northlight.studio.example</code>
+                    <button type="button" class="btn ghost small" data-action="copy-url" id="copy-url">Copy link</button>
+                  </div>
+                  <div>
+                    <p style="margin-bottom:0.4rem"><b style="color:var(--ink);font-size:0.85rem">Suggested next steps</b></p>
+                    <ul class="next-list">
+                      <li>Connect a custom domain such as shop.northlight.example</li>
+                      <li>Share the first drop link with your mailing list</li>
+                      <li>Invite split recipients to confirm their payout details</li>
+                    </ul>
+                  </div>
+                  <div class="success-actions">
+                    <button type="button" class="btn" data-action="start-over" id="start-over">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                      Start over
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="wiz-foot" id="wiz-foot">
+              <button type="button" class="btn ghost" id="back-btn" data-action="back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                Back
+              </button>
+              <div class="right">
+                <span class="kbd" aria-hidden="true" style="align-self:center">Enter to continue</span>
+                <button type="submit" class="btn" id="next-btn">
+                  Next
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <aside class="pv-col" aria-label="Live storefront preview">
+            <div class="pv-sticky">
+              <div class="pv-label">
+                <span class="eyebrow">Live preview</span>
+                <span class="sample-note">Updates as you type</span>
+              </div>
+              <div class="browser" id="pv">
+                <div class="browser-bar">
+                  <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <div class="url">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                    <span id="pv-url"><b>northlight</b>.studio.example</span>
+                  </div>
+                  <span class="pill pv-status" id="pv-status">Draft</span>
+                </div>
+                <div class="sf" id="sf"></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <p class="sr-only" id="announcer" aria-live="polite"></p>
+    </section>
+
+    <!-- ============ SPEC ============ -->
+    <section class="tab-panel" role="tabpanel" id="panel-spec" aria-labelledby="tab-spec" tabindex="0" hidden>
+      <div class="spec">
+        <nav class="spec-toc" aria-label="Spec contents">
+          <a href="#s-summary">Summary</a>
+          <a href="#s-problem">Problem</a>
+          <a href="#s-users">Users and jobs</a>
+          <a href="#s-goals">Goals and non-goals</a>
+          <a href="#s-flow">User flow</a>
+          <a href="#s-reqs">Requirements</a>
+          <a href="#s-metrics">Success metrics</a>
+          <a href="#s-risks">Risks and trade-offs</a>
+          <a href="#s-rollout">Rollout plan</a>
+          <a href="#s-questions">Open questions</a>
+        </nav>
+
+        <div class="spec-body">
+          <div class="callout" role="note">
+            <b>Read this first</b>
+            <p>Concept project. Grows out of my work product-managing TRAXX Studio. Prototype uses sample data; metrics are targets, not results.</p>
+          </div>
+
+          <section id="s-summary" aria-labelledby="h-summary">
+            <h2 id="h-summary">Summary</h2>
+            <p class="spec-lead">Studio Launch is a self-serve wizard for a white-label Web3 music platform. A label, artist team or music brand signs up, sets up its brand, adds its first drops, configures payments and revenue splits, and publishes a storefront on its own subdomain, all in one session and without a scheduled onboarding call.</p>
+            <p>The building blocks already exist in a platform like TRAXX Studio: a per-studio upgradeable contract, a branded marketplace, Ethereum or Polygon minting, email-only card checkout backed by a custodial wallet, token-gated content, revenue splits and analytics. What is missing is a path that lets a studio assemble those pieces on its own. This spec covers that path for a first version.</p>
+          </section>
+
+          <section id="s-problem" aria-labelledby="h-problem">
+            <h2 id="h-problem">Problem</h2>
+            <p><strong>Hypothesis:</strong> when every new studio is onboarded through a sales-led, hand-held process, the number of studios that can launch is capped by the time of the people doing the onboarding, not by demand.</p>
+            <p>Observations from product-managing studio onboarding, stated as things to validate rather than measured facts:</p>
+            <ul>
+              <li><strong>Branding</strong> needs back-and-forth: name, handle, colours and copy are often settled over several messages before anything is built.</li>
+              <li><strong>Drops</strong> raise the same questions each time: how to price, how many to mint, and what a token-gated perk should be.</li>
+              <li><strong>Payments</strong> are where studios hesitate most: card checkout versus wallets, which chain, and how revenue is split between label, artist and collaborators.</li>
+              <li>Most of these questions have good defaults. A guided flow with a live preview can answer them in context instead of in a call.</li>
+            </ul>
+          </section>
+
+          <section id="s-users" aria-labelledby="h-users">
+            <h2 id="h-users">Users and jobs to be done</h2>
+            <div class="cards2">
+              <div class="panel ucard">
+                <span class="role">Primary</span>
+                <h3>Studio owner or artist manager</h3>
+                <p style="margin:0.3rem 0 0">Runs a label, sample brand or artist project. Comfortable with Shopify-style tools, not necessarily with wallets or chains.</p>
+                <ul>
+                  <li>When I decide to try collectibles, I want to see my store before I commit, so I can judge whether it fits my brand.</li>
+                  <li>When I set prices and splits, I want sensible defaults and clear limits, so I do not get a payout wrong.</li>
+                  <li>When I am ready, I want to launch myself today, not after a meeting next week.</li>
+                </ul>
+              </div>
+              <div class="panel ucard">
+                <span class="role">Secondary</span>
+                <h3>Internal onboarding manager</h3>
+                <p style="margin:0.3rem 0 0">Today walks each studio through setup. With Studio Launch, steps in only where a studio gets stuck.</p>
+                <ul>
+                  <li>When a studio stalls, I want to see which step and which field, so I can help in one message.</li>
+                  <li>When a studio launches, I want to know the setup is valid (splits, perks, chain) without checking it by hand.</li>
+                  <li>When I review the funnel, I want step-level drop-off, so we fix the right part of the flow.</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section id="s-goals" aria-labelledby="h-goals">
+            <h2 id="h-goals">Goals and non-goals</h2>
+            <div class="goals">
+              <div>
+                <h3>Goals</h3>
+                <ul>
+                  <li>A studio can go from sign-up to a live storefront with at least one drop without talking to anyone.</li>
+                  <li>Every launched store is valid by construction: splits total 100%, gated drops have a perk, the handle is unique.</li>
+                  <li>The live preview makes each decision concrete before it is saved.</li>
+                  <li>Each step is instrumented so drop-off and support needs are visible.</li>
+                </ul>
+              </div>
+              <div>
+                <h3>Non-goals (v1)</h3>
+                <ul>
+                  <li>Full theme editing, custom fonts or layout builders.</li>
+                  <li>Custom domain mapping inside the wizard. It moves to post-launch settings.</li>
+                  <li>Secondary market royalties configuration beyond the platform default.</li>
+                  <li>Migrating catalogues from other platforms.</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section id="s-flow" aria-labelledby="h-flow">
+            <h2 id="h-flow">User flow</h2>
+            <p>Four steps, each saved as the studio goes. Steps can be revisited in any order; launch is gated on the whole setup being valid.</p>
+            <ol class="flow">
+              <li><span class="n">01</span><b>Brand</b><span>Studio name, unique handle with live URL check, brand colour, tagline.</span></li>
+              <li><span class="n">02</span><b>Drops</b><span>One to three collectibles with price, supply and an optional token-gated perk.</span></li>
+              <li><span class="n">03</span><b>Payments</b><span>Card checkout on or off, Ethereum or Polygon, revenue splits that must total 100%.</span></li>
+              <li><span class="n">04</span><b>Review and launch</b><span>Checklist with deep links to fix issues, then a one-click launch that deploys and publishes.</span></li>
+            </ol>
+          </section>
+
+          <section id="s-reqs" aria-labelledby="h-reqs">
+            <h2 id="h-reqs">Requirements</h2>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Notes</th></tr></thead>
+                <tbody>
+                  <tr><td>Live storefront preview that reflects every field as it changes</td><td><span class="pill ok">Must</span></td><td>The core of the experience. No save button between edit and preview.</td></tr>
+                  <tr><td>Handle uniqueness and reserved-word check, with URL preview</td><td><span class="pill ok">Must</span></td><td>Checked on input; suggests an alternative when taken.</td></tr>
+                  <tr><td>Revenue split editor with exact-100% validation</td><td><span class="pill ok">Must</span></td><td>Inline error states how much to add or remove. Launch is blocked until valid.</td></tr>
+                  <tr><td>Card checkout toggle backed by custodial wallets</td><td><span class="pill ok">Must</span></td><td>On by default. Turning it off explains the trade-off in plain language.</td></tr>
+                  <tr><td>Per-studio contract deployed from a vetted template at launch</td><td><span class="pill ok">Must</span></td><td>No contract choices exposed beyond chain in v1.</td></tr>
+                  <tr><td>Progress saved per step; resume from any device</td><td><span class="pill ok">Must</span></td><td>Studios rarely finish branding and splits in the same sitting.</td></tr>
+                  <tr><td>Review checklist with links back to the failing field</td><td><span class="pill info">Should</span></td><td>Turns a blocked launch into a to-do list.</td></tr>
+                  <tr><td>Token-gated perk per drop</td><td><span class="pill info">Should</span></td><td>Perk text required when enabled; delivery set up after launch.</td></tr>
+                  <tr><td>Step-level analytics events and a "request help" entry point</td><td><span class="pill info">Should</span></td><td>Help request carries the current step and invalid fields to the onboarding manager.</td></tr>
+                  <tr><td>Estimated time remaining</td><td><span class="pill">Could</span></td><td>Simple per-step estimates; tune once real timing data exists.</td></tr>
+                  <tr><td>Invite split recipients to confirm before launch</td><td><span class="pill">Could</span></td><td>Reduces payout disputes but adds a wait. See open questions.</td></tr>
+                  <tr><td>Logo upload and extra theme options</td><td><span class="pill">Could</span></td><td>Only if research shows colour and name are not enough to feel branded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-metrics" aria-labelledby="h-metrics">
+            <h2 id="h-metrics">Success metrics</h2>
+            <p>All values below are <strong>targets</strong> for a beta, not results. Baselines would come from instrumenting the current manual process first.</p>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Why</th></tr></thead>
+                <tbody>
+                  <tr><td>Wizard completion rate (started to launched)</td><td><span class="pill warn">Target: 60%+</span></td><td>The direct measure of whether self-serve works at all.</td></tr>
+                  <tr><td>Median time from sign-up to first live drop</td><td><span class="pill warn">Target: under 1 day</span></td><td>Captures the value of not waiting for a call, including pauses between sessions.</td></tr>
+                  <tr><td>Studios launched without opening a support ticket</td><td><span class="pill warn">Target: 70%+</span></td><td>Shows whether defaults and inline guidance replace hand-holding.</td></tr>
+                  <tr><td>Onboarding manager time per launched studio</td><td><span class="pill warn">Target: under 1 hour</span></td><td>The capacity constraint the problem statement is about.</td></tr>
+                  <tr><td>Launched stores with a split or payout correction in the first 30 days</td><td><span class="pill warn">Target: under 5%</span></td><td>Guardrail: speed must not come at the cost of payout mistakes.</td></tr>
+                  <tr><td>Studios with a first sale within 14 days of launch</td><td><span class="pill warn">Target: 50%+</span></td><td>Guardrail: a launched store that never sells is not a real activation.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-risks" aria-labelledby="h-risks">
+            <h2 id="h-risks">Risks and trade-offs</h2>
+            <div class="risk">
+              <div class="panel">
+                <h3>Custodial convenience vs self-custody</h3>
+                <p>Email-only card checkout removes the biggest barrier for fans, but the platform holds keys on their behalf. Collectors who care about self-custody may see that as a downside.</p>
+                <p><strong>Approach:</strong> card checkout on by default, with a clear path for buyers to export to their own wallet later.</p>
+              </div>
+              <div class="panel">
+                <h3>Contract upgradeability vs trust</h3>
+                <p>An upgradeable per-studio contract lets the platform ship fixes and features, but it also means terms can change after purchase.</p>
+                <p><strong>Approach:</strong> explain upgradeability in the review step, publish what can and cannot change, and log upgrades visibly.</p>
+              </div>
+              <div class="panel">
+                <h3>Payment compliance</h3>
+                <p>Self-serve removes a human check on who is selling. Card payments and payouts still need KYC or KYB, sanctions screening and tax details.</p>
+                <p><strong>Approach:</strong> allow building and previewing freely; require verification before payouts, and decide whether before or after launch (open question).</p>
+              </div>
+              <div class="panel">
+                <h3>Customisation depth vs speed</h3>
+                <p>Every extra branding option makes stores feel more unique and the wizard slower to finish. Studios with strong brands may want more than a colour.</p>
+                <p><strong>Approach:</strong> ship name, handle, colour and tagline; measure requests for more before adding them.</p>
+              </div>
+              <div class="panel">
+                <h3>Rights and content abuse</h3>
+                <p>Lowering the barrier also lowers it for people selling music they do not own.</p>
+                <p><strong>Approach:</strong> rights attestation at sign-up, review queue for first drops from new studios, fast takedown.</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="s-rollout" aria-labelledby="h-rollout">
+            <h2 id="h-rollout">Rollout plan</h2>
+            <div class="phase">
+              <div class="panel"><span class="tag">Phase 0</span><div><h3>Instrument first</h3><p>Add events to the current manual onboarding to get baselines: time to launch, number of touchpoints, where studios stall.</p></div></div>
+              <div class="panel"><span class="tag">Phase 1</span><div><h3>Closed beta</h3><p>A handful of invited studios use the wizard while an onboarding manager watches the funnel and offers help only on request. Weekly review of drop-off by step.</p></div></div>
+              <div class="panel"><span class="tag">Phase 2</span><div><h3>Open beta</h3><p>Waitlist access with the review queue for first drops. Move ahead only if completion and support-ticket targets hold and the payout guardrail is clean.</p></div></div>
+              <div class="panel"><span class="tag">GA</span><div><h3>General availability</h3><p>Self-serve becomes the default path. Sales-led onboarding remains for larger brands with custom needs.</p></div></div>
+            </div>
+          </section>
+
+          <section id="s-questions" aria-labelledby="h-questions">
+            <h2 id="h-questions">Open questions</h2>
+            <ul>
+              <li>Should identity and payout verification happen before launch, or only before the first payout?</li>
+              <li>Do split recipients need to accept their share before a store can go live?</li>
+              <li>Which chain should be the default for a first-time studio, and should we recommend one based on price?</li>
+              <li>How much of the token-gated perk delivery (files, links, events) belongs in the wizard versus post-launch settings?</li>
+              <li>Is a colour and tagline enough to feel branded, or is a logo upload a launch requirement for most studios?</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="pfoot">
+  <div class="wrap">
+    <span>© 2026 Aayush Mahapatra</span>
+    <a href="../../index.html#projects">Back to portfolio</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  initThemeToggle(document.getElementById('theme'));
+
+  var $ = function (id) { return document.getElementById(id); };
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Tabs ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  function selectTab(name, focus, writeHash) {
+    tabs.forEach(function (t) {
+      var on = t.dataset.tab === name;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+      if (on && focus) t.focus();
+    });
+    if (writeHash) { try { history.replaceState(null, '', '#' + name); } catch (e) {} }
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(t.dataset.tab, false, true); });
+    t.addEventListener('keydown', function (e) {
+      var j = null;
+      if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') j = 0;
+      else if (e.key === 'End') j = tabs.length - 1;
+      if (j !== null) { e.preventDefault(); selectTab(tabs[j].dataset.tab, true, true); }
+    });
+  });
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'prototype' || h === 'spec') { selectTab(h, false, false); return; }
+    var target = h && document.getElementById(h);
+    if (target && $('panel-spec').contains(target)) {
+      selectTab('spec', false, false);
+      target.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+
+  /* ---------- Wizard data ---------- */
+  var SWATCHES = [
+    { name: 'Violet', v: '#7C5CFF' },
+    { name: 'Coral', v: '#FF6B4A' },
+    { name: 'Teal', v: '#12A4A0' },
+    { name: 'Amber', v: '#E9A23B' },
+    { name: 'Magenta', v: '#D9368B' },
+    { name: 'Moss', v: '#5E9E3A' }
+  ];
+  var STEP_NAMES = ['Brand', 'Drops', 'Payments', 'Review'];
+  var STEP_MIN = [3, 4, 2, 1];
+  var RESERVED = ['admin', 'api', 'app', 'help', 'studio', 'support', 'www', 'drops', 'launch'];
+  var MAX_DROPS = 3, MAX_SPLITS = 6, TAGLINE_MAX = 90;
+
+  function sample() {
+    return {
+      name: 'Northlight Records',
+      handle: 'northlight',
+      color: '#7C5CFF',
+      tagline: 'Late-night electronic from the north coast. Own the release, not just the stream.',
+      drops: [
+        { name: 'Low Tide (Night Edit)', price: '12', supply: '500', gated: false, perk: '' },
+        { name: 'Northlight Sessions Vol. 1', price: '40', supply: '150', gated: true, perk: 'Full stems pack and an invite to the private listening room.' }
+      ],
+      card: true,
+      chain: 'polygon',
+      splits: [
+        { who: 'Northlight Records', pct: '60' },
+        { who: 'Mara Ellis (artist)', pct: '30' },
+        { who: 'Theo Vance (producer)', pct: '10' }
+      ]
+    };
+  }
+  function freshUi() {
+    return { step: 0, done: [false, false, false, false], forced: [false, false, false, false], touched: {}, launched: false, launching: false };
+  }
+  var S = sample();
+  var ui = freshUi();
+
+  /* ---------- Helpers ---------- */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function round2(n) { return Math.round(n * 100) / 100; }
+  function fmtPct(n) { return (Math.round(n * 100) / 100).toString(); }
+  function money(v) {
+    var n = parseFloat(v);
+    if (!isFinite(n)) return '$ -';
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  }
+  function initials(name) {
+    var parts = name.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  }
+  function inkFor(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex);
+    if (!m) return '#ffffff';
+    var n = parseInt(m[1], 16);
+    var ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (c) {
+      c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    var L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return L > 0.4 ? '#111418' : '#ffffff';
+  }
+  function splitTotal() {
+    return round2(S.splits.reduce(function (a, s) { var p = parseFloat(s.pct); return a + (isFinite(p) ? p : 0); }, 0));
+  }
+  function chainName() { return S.chain === 'ethereum' ? 'Ethereum' : 'Polygon'; }
+  function announce(msg) { var a = $('announcer'); a.textContent = ''; setTimeout(function () { a.textContent = msg; }, 30); }
+
+  var ICON = {
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 11v6M12 7h.01"/></svg>',
+    dash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1"/></svg>',
+    chain: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l7 10-7 4-7-4 7-10zm0 16l7-4-7 8-7-8 7 4z"/></svg>'
+  };
+
+  /* ---------- Validation ---------- */
+  function validate() {
+    var errs = [];
+    var name = S.name.trim();
+    if (!name) errs.push({ id: 'brand-name', step: 0, msg: 'Add your studio name. It appears in the header and on receipts.' });
+    else if (name.length > 40) errs.push({ id: 'brand-name', step: 0, msg: 'Keep the name to 40 characters so it fits the header.' });
+
+    var h = S.handle;
+    if (h.length < 3) errs.push({ id: 'brand-handle', step: 0, msg: 'Handles need at least 3 characters: letters, numbers or hyphens.' });
+    else if (h.length > 30) errs.push({ id: 'brand-handle', step: 0, msg: 'Handles can be up to 30 characters.' });
+    else if (/^-|-$/.test(h)) errs.push({ id: 'brand-handle', step: 0, msg: 'Handles cannot start or end with a hyphen.' });
+    else if (RESERVED.indexOf(h) !== -1) errs.push({ id: 'brand-handle', step: 0, msg: '"' + h + '" is reserved. Try ' + h + '-records or your label name.', taken: true });
+
+    if (S.tagline.length > TAGLINE_MAX) errs.push({ id: 'brand-tagline', step: 0, msg: 'Trim the tagline to ' + TAGLINE_MAX + ' characters. It is ' + S.tagline.length + ' now.' });
+
+    S.drops.forEach(function (d, i) {
+      var p = 'drop-' + i + '-';
+      if (!d.name.trim()) errs.push({ id: p + 'name', step: 1, msg: 'Give this drop a name fans will recognise.' });
+      var price = parseFloat(d.price);
+      if (!(price >= 1 && price <= 10000)) errs.push({ id: p + 'price', step: 1, msg: 'Set a price from $1 to $10,000.' });
+      var sup = Number(d.supply);
+      if (!(Number.isInteger(sup) && sup >= 1 && sup <= 100000)) errs.push({ id: p + 'supply', step: 1, msg: 'Supply must be a whole number from 1 to 100,000.' });
+      if (d.gated && !d.perk.trim()) errs.push({ id: p + 'perk', step: 1, msg: 'Describe what holders unlock, or turn the perk off.' });
+    });
+
+    S.splits.forEach(function (s, i) {
+      if (!s.who.trim()) errs.push({ id: 'split-' + i + '-who', step: 2, msg: 'Add a name or email for this recipient.' });
+      var p = parseFloat(s.pct);
+      if (!(p > 0)) errs.push({ id: 'split-' + i + '-pct', step: 2, msg: 'Each share must be more than 0%.' });
+    });
+    var t = splitTotal();
+    if (t !== 100) {
+      errs.push({
+        id: 'split-total', step: 2, always: true,
+        msg: t < 100 ? 'Splits add up to ' + fmtPct(t) + '%. Allocate ' + fmtPct(round2(100 - t)) + '% more to reach 100%.'
+                     : 'Splits add up to ' + fmtPct(t) + '%. Remove ' + fmtPct(round2(t - 100)) + '% to get back to 100%.'
+      });
+    }
+    return errs;
+  }
+  function stepErrs(errs, i) { return errs.filter(function (e) { return e.step === i; }); }
+
+  /* ---------- Static field fill ---------- */
+  function renderSwatches() {
+    var html = SWATCHES.map(function (s, i) {
+      return '<label class="sw" for="color-' + i + '" title="' + s.name + '">' +
+        '<input type="radio" name="brand-color" id="color-' + i + '" value="' + s.v + '">' +
+        '<span class="chip" style="--c:' + s.v + '"><span class="sr-only">' + s.name + ' ' + s.v + '</span></span></label>';
+    }).join('');
+    html += '<label class="sw-custom" id="custom-wrap" for="brand-color-custom">' +
+      '<input type="color" id="brand-color-custom" value="#7C5CFF">' +
+      '<span>Custom <span class="hexval" id="hexval">#7C5CFF</span></span></label>';
+    $('swatches').innerHTML = html;
+  }
+  function syncColorControls() {
+    var match = -1;
+    SWATCHES.forEach(function (s, i) {
+      var on = s.v.toLowerCase() === S.color.toLowerCase();
+      $('color-' + i).checked = on;
+      if (on) match = i;
+    });
+    $('brand-color-custom').value = S.color.toLowerCase();
+    $('hexval').textContent = S.color.toUpperCase();
+    $('custom-wrap').classList.toggle('is-on', match === -1);
+  }
+  function fillStatic() {
+    $('brand-name').value = S.name;
+    $('brand-handle').value = S.handle;
+    $('brand-tagline').value = S.tagline;
+    syncColorControls();
+    $('pay-card').checked = S.card;
+    $('chain-polygon').checked = S.chain === 'polygon';
+    $('chain-ethereum').checked = S.chain === 'ethereum';
+  }
+
+  /* ---------- Dynamic lists ---------- */
+  function renderDrops() {
+    $('drops').innerHTML = S.drops.map(function (d, i) {
+      var p = 'drop-' + i + '-';
+      return '<div class="dcard">' +
+        '<div class="dcard-head"><span class="t"><i aria-hidden="true"></i>Drop ' + (i + 1) + '</span>' +
+        '<button type="button" class="rm" data-action="remove-drop" data-i="' + i + '" id="' + p + 'remove" aria-label="Remove drop ' + (i + 1) + '"' + (S.drops.length <= 1 ? ' disabled' : '') + '>' + ICON.trash + '</button></div>' +
+        '<div class="field"><label for="' + p + 'name">Drop name</label>' +
+        '<input class="input" type="text" id="' + p + 'name" maxlength="60" value="' + esc(d.name) + '" aria-describedby="' + p + 'name-err">' +
+        '<p class="err" id="' + p + 'name-err" hidden></p></div>' +
+        '<div class="grid2">' +
+          '<div class="field"><label for="' + p + 'price">Price (USD)</label>' +
+          '<div class="affix"><span class="fix pre" aria-hidden="true">$</span><input class="input" type="number" inputmode="decimal" min="1" max="10000" step="0.01" id="' + p + 'price" value="' + esc(d.price) + '" aria-describedby="' + p + 'price-err"></div>' +
+          '<p class="err" id="' + p + 'price-err" hidden></p></div>' +
+          '<div class="field"><label for="' + p + 'supply">Supply</label>' +
+          '<input class="input" type="number" inputmode="numeric" min="1" max="100000" step="1" id="' + p + 'supply" value="' + esc(d.supply) + '" aria-describedby="' + p + 'supply-err">' +
+          '<p class="err" id="' + p + 'supply-err" hidden></p></div>' +
+        '</div>' +
+        '<div class="toggle-row"><div><label for="' + p + 'gated">Token-gated perk</label><p id="' + p + 'gated-desc">Holders unlock extra content, such as stems or event access.</p></div>' +
+        '<input type="checkbox" class="switch" role="switch" id="' + p + 'gated" aria-describedby="' + p + 'gated-desc"' + (d.gated ? ' checked' : '') + '></div>' +
+        '<div class="field" id="' + p + 'perkwrap"' + (d.gated ? '' : ' hidden') + '><label for="' + p + 'perk">What holders unlock</label>' +
+        '<input class="input" type="text" id="' + p + 'perk" maxlength="120" placeholder="e.g. Full stems pack and a private listening room invite" value="' + esc(d.perk) + '" aria-describedby="' + p + 'perk-err">' +
+        '<p class="err" id="' + p + 'perk-err" hidden></p></div>' +
+        '</div>';
+    }).join('');
+    var full = S.drops.length >= MAX_DROPS;
+    $('add-drop').disabled = full;
+    $('drop-limit').textContent = full ? 'That is the launch maximum of 3. Add more from your dashboard after launch.' : 'Up to 3 drops at launch. Add more from your dashboard later.';
+  }
+
+  function renderSplits() {
+    $('splits').innerHTML = S.splits.map(function (s, i) {
+      var p = 'split-' + i + '-';
+      return '<div class="split-row">' +
+        '<div><label class="sr-only" for="' + p + 'who">Recipient ' + (i + 1) + ' name or email</label>' +
+        '<input class="input" type="text" id="' + p + 'who" maxlength="60" value="' + esc(s.who) + '" placeholder="Name or email" aria-describedby="' + p + 'who-err"></div>' +
+        '<div><label class="sr-only" for="' + p + 'pct">Recipient ' + (i + 1) + ' share in percent</label>' +
+        '<div class="affix"><input class="input" type="number" inputmode="decimal" min="0" max="100" step="0.5" id="' + p + 'pct" value="' + esc(s.pct) + '" aria-describedby="' + p + 'pct-err split-total-err"><span class="fix post" aria-hidden="true">%</span></div></div>' +
+        '<button type="button" class="rm" data-action="remove-split" data-i="' + i + '" id="' + p + 'remove" aria-label="Remove recipient ' + (i + 1) + '"' + (S.splits.length <= 1 ? ' disabled' : '') + '>' + ICON.trash + '</button>' +
+        '<p class="err" id="' + p + 'who-err" hidden></p><p class="err" id="' + p + 'pct-err" hidden></p>' +
+        '</div>';
+    }).join('');
+    $('add-split').disabled = S.splits.length >= MAX_SPLITS;
+  }
+
+  function rerender(fn, fallbackId) {
+    var active = document.activeElement && document.activeElement.id;
+    fn();
+    var el = (active && $(active)) || (fallbackId && $(fallbackId));
+    if (el && !el.disabled) el.focus();
+  }
+
+  /* ---------- Paint ---------- */
+  function paintErrors(errs) {
+    document.querySelectorAll('#wizard .err').forEach(function (el) { el.hidden = true; el.textContent = ''; });
+    document.querySelectorAll('#wizard [aria-invalid]').forEach(function (el) { el.removeAttribute('aria-invalid'); });
+    errs.forEach(function (e) {
+      var show = e.always || ui.touched[e.id] || ui.forced[e.step];
+      if (!show) return;
+      var el = $(e.id + '-err');
+      if (el) { el.textContent = e.msg; el.hidden = false; }
+      var ctl = $(e.id);
+      if (ctl && /INPUT|TEXTAREA|SELECT/.test(ctl.tagName)) ctl.setAttribute('aria-invalid', 'true');
+    });
+  }
+
+  function paintBrandBits(errs) {
+    var hErr = errs.filter(function (e) { return e.id === 'brand-handle'; })[0];
+    var status = $('handle-status');
+    if (!hErr) { status.className = 'pill ok'; status.textContent = 'Available'; }
+    else if (hErr.taken) { status.className = 'pill bad'; status.textContent = 'Taken'; }
+    else { status.className = 'pill'; status.textContent = 'Incomplete'; }
+    $('handle-url').textContent = 'https://' + (S.handle || 'your-handle') + '.studio.example';
+    var c = $('tagline-count');
+    c.textContent = S.tagline.length + ' / ' + TAGLINE_MAX;
+    c.classList.toggle('over', S.tagline.length > TAGLINE_MAX);
+    document.documentElement.style.setProperty('--brand-ui', S.color);
+  }
+
+  function paintSplitTotal() {
+    var t = splitTotal();
+    var box = $('split-total');
+    box.classList.toggle('over', t > 100);
+    box.classList.toggle('under', t < 100);
+    $('split-sum').textContent = fmtPct(t) + '%';
+    $('split-bar').style.width = Math.min(t, 100) + '%';
+    $('split-total-ok').hidden = t !== 100;
+  }
+
+  function paintStepper(errs) {
+    for (var i = 0; i < 4; i++) {
+      var b = $('st-' + i);
+      var bad = stepErrs(errs, i).length > 0 && (ui.done[i] || ui.forced[i]);
+      var ok = ui.done[i] && !stepErrs(errs, i).length;
+      if (i === 3) { ok = ui.launched; bad = false; }
+      b.classList.toggle('is-done', ok);
+      b.classList.toggle('has-err', bad);
+      if (i === ui.step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      b.querySelector('.num').innerHTML = ok ? ICON.check : (bad ? '!' : String(i + 1));
+      var state = ok ? 'complete' : (bad ? 'needs attention' : (i === ui.step ? 'current' : 'not started'));
+      b.setAttribute('aria-label', 'Step ' + (i + 1) + ', ' + STEP_NAMES[i] + ', ' + state);
+    }
+    $('step-count').textContent = 'Step ' + (ui.step + 1) + ' of 4';
+  }
+
+  function paintEta(errs) {
+    var left = 0, completed = 0;
+    for (var i = 0; i < 4; i++) {
+      var complete = i === 3 ? ui.launched : (ui.done[i] && !stepErrs(errs, i).length);
+      if (complete) completed++; else left += STEP_MIN[i];
+    }
+    var eta = $('eta'), txt = $('eta-text');
+    if (ui.launched) { txt.textContent = 'Live'; eta.className = 'pill ok eta'; }
+    else if (left <= STEP_MIN[3] && !errs.length && ui.step === 3) { txt.textContent = 'Ready to launch'; eta.className = 'pill ok eta'; }
+    else { txt.textContent = '~' + left + ' min left'; eta.className = 'pill info eta'; }
+    $('progress-fill').style.width = (completed / 4 * 100) + '%';
+  }
+
+  function paintReview(errs) {
+    var has = function (id) { return errs.some(function (e) { return e.id === id; }); };
+    var dropErrs = stepErrs(errs, 1);
+    var perkErrs = dropErrs.filter(function (e) { return /-perk$/.test(e.id); });
+    var coreDropErrs = dropErrs.length - perkErrs.length;
+    var gated = S.drops.filter(function (d) { return d.gated; }).length;
+    var splitErrs = stepErrs(errs, 2);
+    var t = splitTotal();
+    var items = [
+      { st: has('brand-name') ? 'bad' : 'ok', label: 'Studio name', detail: S.name.trim() || 'Missing', step: 0 },
+      { st: has('brand-handle') ? 'bad' : 'ok', label: 'Storefront address', detail: has('brand-handle') ? 'Choose an available handle' : S.handle + '.studio.example', step: 0 },
+      { st: has('brand-tagline') ? 'bad' : (S.tagline.trim() ? 'ok' : 'opt'), label: 'Brand colour and tagline', detail: has('brand-tagline') ? 'Tagline is too long' : (S.tagline.trim() ? S.color.toUpperCase() + ' with tagline' : S.color.toUpperCase() + ', no tagline (optional)'), step: 0 },
+      { st: coreDropErrs ? 'bad' : 'ok', label: S.drops.length + (S.drops.length === 1 ? ' drop' : ' drops') + ' priced and capped', detail: coreDropErrs ? coreDropErrs + ' field' + (coreDropErrs === 1 ? '' : 's') + ' to fix' : S.drops.map(function (d) { return money(d.price) + ' × ' + Number(d.supply).toLocaleString('en-US'); }).join(', '), step: 1 },
+      { st: perkErrs.length ? 'bad' : (gated ? 'ok' : 'opt'), label: 'Token-gated perks', detail: perkErrs.length ? 'A gated drop has no perk description' : (gated ? gated + ' gated ' + (gated === 1 ? 'drop' : 'drops') + ' with perks described' : 'None (optional)'), step: 1 },
+      { st: splitErrs.length ? 'bad' : 'ok', label: 'Revenue splits total 100%', detail: S.splits.length + ' recipient' + (S.splits.length === 1 ? '' : 's') + ', ' + fmtPct(t) + '% allocated', step: 2 },
+      { st: 'info', label: S.card ? 'Card checkout on' : 'Wallet-only checkout', detail: S.card ? 'Email and card, custodial wallet created for each buyer' : 'Buyers connect their own wallet', step: 2 },
+      { st: 'info', label: 'Collection contract', detail: 'Upgradeable contract deploys to ' + chainName() + ' at launch', step: 2 }
+    ];
+    $('checklist').innerHTML = items.map(function (it) {
+      var icon = it.st === 'ok' ? ICON.check : it.st === 'bad' ? ICON.x : it.st === 'info' ? ICON.info : ICON.dash;
+      var sr = it.st === 'ok' ? 'Ready' : it.st === 'bad' ? 'Needs fixing' : it.st === 'info' ? 'Info' : 'Optional';
+      return '<li class="' + (it.st === 'bad' ? 'bad' : '') + '"><span class="ck ' + it.st + '">' + icon + '<span class="sr-only">' + sr + ': </span></span>' +
+        '<span class="ck-text"><b>' + esc(it.label) + '</b><span>' + esc(it.detail) + '</span></span>' +
+        '<button type="button" class="linkbtn" data-action="goto" data-step="' + it.step + '" aria-label="' + (it.st === 'bad' ? 'Fix' : 'Edit') + ' ' + esc(it.label) + '">' + (it.st === 'bad' ? 'Fix' : 'Edit') + '</button></li>';
+    }).join('');
+    var n = errs.length;
+    var lb = $('launch-btn'), hint = $('launch-hint');
+    lb.disabled = n > 0 || ui.launching;
+    if (n) { hint.textContent = 'Resolve ' + n + ' item' + (n === 1 ? '' : 's') + ' above to launch.'; hint.className = 'launch-hint bad'; }
+    else { hint.textContent = 'Everything checks out. In this prototype launching is simulated: nothing is deployed or charged.'; hint.className = 'launch-hint'; }
+  }
+
+  function renderPreview(errs) {
+    var pv = $('pv');
+    pv.style.setProperty('--brand', S.color);
+    pv.style.setProperty('--brand-ink', inkFor(S.color));
+    var handleOk = !errs.some(function (e) { return e.id === 'brand-handle'; });
+    $('pv-url').innerHTML = '<b>' + esc(handleOk ? S.handle : (S.handle || 'your-handle')) + '</b>.studio.example';
+    var st = $('pv-status');
+    st.className = ui.launched ? 'pill ok pv-status' : 'pill pv-status';
+    st.textContent = ui.launched ? 'Live' : 'Draft';
+
+    var name = S.name.trim() || 'Your studio';
+    var cards = S.drops.map(function (d, i) {
+      var sup = Number(d.supply);
+      var ed = Number.isInteger(sup) && sup > 0 ? 'Edition of ' + sup.toLocaleString('en-US') : 'Edition size';
+      var buy = S.card
+        ? '<span class="sf-buy">' + ICON.card + 'Pay with card</span>'
+        : '<span class="sf-buy alt">' + ICON.wallet + 'Connect wallet</span>';
+      return '<div class="sf-card">' +
+        '<div class="sf-art art-' + (i % 3) + '"><span class="sf-ed">#' + String(i + 1).padStart(3, '0') + '</span>' +
+        (d.gated ? '<span class="sf-lock">' + ICON.lock + 'Perk</span>' : '') + '</div>' +
+        '<div class="sf-info">' +
+        '<span class="sf-dname' + (d.name.trim() ? '' : ' empty') + '">' + esc(d.name.trim() || 'Untitled drop') + '</span>' +
+        '<span class="sf-meta"><b>' + esc(money(d.price)) + '</b><span>' + esc(ed) + '</span></span>' +
+        (d.gated ? '<span class="sf-perk"><b>Holders unlock:</b> ' + esc(d.perk.trim() || 'Perk details coming soon') + '</span>' : '') +
+        buy + '</div></div>';
+    }).join('');
+    $('sf').innerHTML =
+      '<div class="sf-head"><div class="sf-brand"><span class="sf-logo">' + esc(initials(name)) + '</span><span class="sf-name">' + esc(name) + '</span></div>' +
+      '<div class="sf-nav"><span class="sf-navlinks"><span>Drops</span><span>About</span></span><span class="sf-chain">' + ICON.chain + chainName() + '</span></div></div>' +
+      '<div class="sf-hero"><small>' + (S.drops.length === 1 ? '1 drop' : S.drops.length + ' drops') + ' · ' + (ui.launched ? 'On sale now' : 'Coming soon') + '</small>' +
+      '<h4>' + esc(name) + '</h4>' +
+      '<p class="' + (S.tagline.trim() ? '' : 'empty') + '">' + esc(S.tagline.trim() || 'Add a tagline to tell fans what this store is about.') + '</p></div>' +
+      '<div class="sf-grid">' + cards + '</div>' +
+      '<div class="sf-foot"><span>' + (S.card ? 'Card or crypto checkout' : 'Crypto wallet checkout') + '</span><span>Powered by Studio Launch</span></div>';
+  }
+
+  function update() {
+    var errs = validate();
+    paintErrors(errs);
+    paintBrandBits(errs);
+    paintSplitTotal();
+    paintStepper(errs);
+    paintEta(errs);
+    if (ui.step === 3) paintReview(errs);
+    renderPreview(errs);
+    $('card-off-note').hidden = S.card;
+    return errs;
+  }
+
+  /* ---------- Navigation ---------- */
+  function showStep(focusHeading) {
+    for (var i = 0; i < 4; i++) $('step-' + i).hidden = i !== ui.step;
+    var onReview = ui.step === 3;
+    $('next-btn').hidden = onReview;
+    $('back-btn').disabled = ui.step === 0;
+    $('wiz-foot').hidden = onReview && (ui.launching || ui.launched);
+    $('review-main').hidden = ui.launching || ui.launched;
+    $('launching').hidden = !ui.launching;
+    $('success').hidden = !ui.launched;
+    update();
+    if (focusHeading) {
+      var hd = $('step-' + ui.step).querySelector('h3');
+      if (hd) hd.focus({ preventScroll: true });
+      var top = $('app').getBoundingClientRect().top;
+      if (top < 0) $('app').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+    announce('Step ' + (ui.step + 1) + ' of 4: ' + STEP_NAMES[ui.step]);
+  }
+  function go(step) {
+    if (ui.launching) return;
+    if (ui.launched && step !== 3) { ui.launched = false; ui.done[3] = false; }
+    ui.step = Math.max(0, Math.min(3, step));
+    showStep(true);
+  }
+  function next() {
+    if (ui.step >= 3) return;
+    var errs = validate();
+    var mine = stepErrs(errs, ui.step);
+    if (mine.length) {
+      ui.forced[ui.step] = true;
+      update();
+      var first = mine[0];
+      var target = first.id === 'split-total' ? $('split-0-pct') : $(first.id);
+      if (target) target.focus();
+      announce(mine.length + (mine.length === 1 ? ' field needs' : ' fields need') + ' attention before you continue.');
+      return;
+    }
+    ui.done[ui.step] = true;
+    go(ui.step + 1);
+  }
+
+  function launch() {
+    if (validate().length || ui.launching) return;
+    ui.launching = true;
+    showStep(false);
+    $('launching-title').focus();
+    var lis = $('lsteps').querySelectorAll('li');
+    lis.forEach(function (li) { li.className = ''; li.querySelector('.ck').innerHTML = ''; });
+    var delay = reduceMotion ? 120 : 650;
+    var k = 0;
+    function tick() {
+      if (k > 0) { lis[k - 1].className = 'done'; lis[k - 1].querySelector('.ck').innerHTML = ICON.check; }
+      if (k < lis.length) { lis[k].className = 'on'; k++; setTimeout(tick, delay); return; }
+      ui.launching = false;
+      ui.launched = true;
+      ui.done = [true, true, true, true];
+      var url = 'https://' + S.handle + '.studio.example';
+      $('success-title').textContent = (S.name.trim() || 'Your studio') + ' is live';
+      $('success-sub').textContent = 'Your storefront and ' + S.drops.length + (S.drops.length === 1 ? ' drop are' : ' drops are') + ' published on ' + chainName() + '. In this prototype the launch is simulated: nothing was deployed or charged.';
+      $('success-url').textContent = url;
+      $('copy-url').textContent = 'Copy link';
+      showStep(false);
+      $('success-title').focus();
+      announce((S.name.trim() || 'Your studio') + ' is live at ' + url);
+    }
+    tick();
+  }
+
+  function startOver() {
+    S = sample();
+    ui = freshUi();
+    fillStatic();
+    renderDrops();
+    renderSplits();
+    go(0);
+  }
+
+  /* ---------- Events ---------- */
+  var form = $('wizard');
+  form.addEventListener('submit', function (e) { e.preventDefault(); next(); });
+
+  function onField(e) {
+    var t = e.target, id = t.id, m;
+    if (!id && t.name !== 'brand-color' && t.name !== 'chain') return;
+    if (id === 'brand-name') S.name = t.value;
+    else if (id === 'brand-handle') {
+      var clean = t.value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      if (clean !== t.value) {
+        var pos = Math.max(0, (t.selectionStart || clean.length) - (t.value.length - clean.length));
+        t.value = clean;
+        try { t.setSelectionRange(pos, pos); } catch (err) {}
+      }
+      S.handle = clean;
+    }
+    else if (id === 'brand-tagline') S.tagline = t.value;
+    else if (t.name === 'brand-color') { if (t.checked) S.color = t.value; syncColorControls(); }
+    else if (id === 'brand-color-custom') { S.color = t.value; syncColorControls(); }
+    else if ((m = id.match(/^drop-(\d+)-(name|price|supply|perk|gated)$/))) {
+      var d = S.drops[+m[1]];
+      if (!d) return;
+      if (m[2] === 'gated') { d.gated = t.checked; $('drop-' + m[1] + '-perkwrap').hidden = !t.checked; }
+      else d[m[2]] = t.value;
+    }
+    else if ((m = id.match(/^split-(\d+)-(who|pct)$/))) { if (S.splits[+m[1]]) S.splits[+m[1]][m[2]] = t.value; }
+    else if (id === 'pay-card') S.card = t.checked;
+    else if (t.name === 'chain') { if (t.checked) S.chain = t.value; }
+    if (e.type === 'change' || t.type === 'number') ui.touched[id] = true;
+    if (ui.launched) { ui.launched = false; ui.done[3] = false; }
+    update();
+  }
+  form.addEventListener('input', onField);
+  form.addEventListener('change', onField);
+  form.addEventListener('focusout', function (e) {
+    var id = e.target.id;
+    if (id && /^(brand-|drop-|split-)/.test(id) && /INPUT|TEXTAREA/.test(e.target.tagName)) { ui.touched[id] = true; update(); }
+  });
+
+  $('app').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-action]');
+    if (!b || b.disabled) return;
+    var a = b.dataset.action, i = +b.dataset.i;
+    if (a === 'goto') go(+b.dataset.step);
+    else if (a === 'back') go(ui.step - 1);
+    else if (a === 'add-drop' && S.drops.length < MAX_DROPS) {
+      S.drops.push({ name: '', price: '15', supply: '250', gated: false, perk: '' });
+      renderDrops(); update();
+      $('drop-' + (S.drops.length - 1) + '-name').focus();
+      announce('Drop ' + S.drops.length + ' added.');
+    }
+    else if (a === 'remove-drop' && S.drops.length > 1) {
+      S.drops.splice(i, 1); ui.touched = {};
+      rerender(renderDrops, 'add-drop'); update();
+      var fb = $('drop-' + Math.max(0, i - 1) + '-name'); if (fb) fb.focus();
+      announce('Drop removed. ' + S.drops.length + ' left.');
+    }
+    else if (a === 'add-split' && S.splits.length < MAX_SPLITS) {
+      var rem = Math.max(0, round2(100 - splitTotal()));
+      S.splits.push({ who: '', pct: rem ? String(rem) : '0' });
+      renderSplits(); update();
+      $('split-' + (S.splits.length - 1) + '-who').focus();
+    }
+    else if (a === 'remove-split' && S.splits.length > 1) {
+      S.splits.splice(i, 1);
+      renderSplits(); update();
+      var sf = $('split-' + Math.max(0, i - 1) + '-pct'); if (sf) sf.focus();
+      announce('Recipient removed. Splits now total ' + fmtPct(splitTotal()) + '%.');
+    }
+    else if (a === 'split-even') {
+      var n = S.splits.length, each = Math.floor(10000 / n) / 100, first = round2(100 - each * (n - 1));
+      S.splits.forEach(function (s, k) { s.pct = String(k === 0 ? first : each); });
+      rerender(renderSplits); update();
+      announce('Split evenly across ' + n + ' recipients.');
+    }
+    else if (a === 'launch') launch();
+    else if (a === 'start-over') startOver();
+    else if (a === 'copy-url') {
+      var url = $('success-url').textContent;
+      var done = function (ok) { b.textContent = ok ? 'Copied' : 'Copy failed'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
+      else done(false);
+    }
+  });
+
+  /* ---------- Init ---------- */
+  renderSwatches();
+  fillStatic();
+  renderDrops();
+  renderSplits();
+  showStep(false);
+})();
+</script>
+</body>
+</html>

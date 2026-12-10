@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<title>Auth Studio · Aayush Mahapatra</title>
+<meta name="description" content="Auth Studio: a sign-up and sign-in flow builder with real local passkeys, a sign-up funnel model, an REA teardown of Clerk, Auth0 and Firebase Auth, and a PM spec. Company Stack, layer 2 of 5, by Aayush Mahapatra.">
+<meta name="theme-color" content="#07121A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../../assets/base.css">
+<script src="../../assets/theme.js"></script>
+<style>
+/* Page-specific styles for Auth Studio. Uses shared tokens only. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tnum { font-variant-numeric: tabular-nums; }
+@media (max-width: 440px) { .brand .brand-name { display: none; } }
+[role="tabpanel"] { margin-top: 1.5rem; }
+[role="tabpanel"][hidden] { display: none; }
+.tab:focus-visible { outline-offset: 1px; }
+.stack { display: grid; gap: 1.25rem; min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: start; }
+
+/* Window chrome */
+.console { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+.con-bar { display: flex; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.con-bar > i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.con-bar .path { margin-left: 0.5rem; font-family: var(--f-mono); font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.con-bar .sample-note { flex: none; }
+@media (max-width: 560px) { .con-bar .path { display: none; } .con-bar .sample-note { flex: 1 1 auto; min-width: 0; margin-left: 0.25rem; white-space: normal; text-align: right; } }
+.con-body { padding: clamp(0.9rem, 2.4vw, 1.4rem); min-width: 0; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.35rem; }
+.sec-head h2 { margin: 0; font-size: clamp(1.25rem, 2.2vw, 1.55rem); letter-spacing: -0.02em; }
+.sec-sub { margin: 0 0 1rem; color: var(--muted); font-size: 0.92rem; max-width: 50rem; }
+.lbl { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.5rem; font-weight: 500; }
+
+/* Builder */
+.builder { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
+@media (min-width: 900px) { .builder { grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); gap: 1.75rem; } }
+.cfg { display: grid; gap: 1.1rem; align-content: start; min-width: 0; }
+.methods { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.method { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; align-items: start; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); cursor: pointer; transition: border-color .15s, background .15s; }
+.method:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.method:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--panel-2)); }
+.method:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch { position: relative; width: 36px; height: 20px; flex: none; margin-top: 0.15rem; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background .15s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); transition: transform .15s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(16px); background: var(--accent-ink); }
+.m-name { font-weight: 600; font-size: 0.93rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; align-items: center; }
+.m-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.4; margin-top: 0.15rem; }
+.m-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
+.m-tags .pill { font-size: 0.64rem; padding: 0.12rem 0.45rem; }
+.cfg-row { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 480px) { .cfg-row { grid-template-columns: 1fr; } }
+
+/* Device preview */
+.preview-col { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.device { border: 1px solid var(--line); border-radius: 22px; background: var(--bg-2); padding: 0.6rem; box-shadow: var(--shadow); }
+.device-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.15rem 0.5rem 0.55rem; font-family: var(--f-mono); font-size: 0.66rem; color: var(--muted); min-width: 0; }
+.device-top span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.screen { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem 1.2rem 1.1rem; display: grid; gap: 0.85rem; min-height: 26rem; align-content: start; position: relative; }
+.app-mark { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: linear-gradient(135deg, var(--ok), var(--accent)); color: var(--accent-ink); font-family: var(--f-display); font-weight: 800; }
+.screen h3 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
+.screen .sub { margin: -0.5rem 0 0; color: var(--muted); font-size: 0.85rem; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); max-width: 100%; }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 0.8rem; padding: 0.38rem 0.7rem; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.screen .seg { width: 100%; }
+.screen .seg button { flex: 1; }
+.sbtn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; padding: 0.7rem 1rem; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: border-color .15s, transform .15s; }
+.sbtn:hover { border-color: var(--ink); }
+.sbtn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.sbtn svg { width: 17px; height: 17px; flex: none; }
+.gmark { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; font-size: 0.68rem; font-weight: 800; flex: none; }
+.divider { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.75rem; font-family: var(--f-mono); text-transform: uppercase; letter-spacing: 0.08em; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.screen .field label { font-size: 0.8rem; }
+.screen .input { padding: 0.6rem 0.75rem; }
+.hint { font-size: 0.75rem; color: var(--muted); margin: 0; }
+.screen-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; font-size: 0.78rem; color: var(--muted); }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.toast { font-size: 0.8rem; padding: 0.55rem 0.7rem; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.toast:empty { display: none; }
+.toast.ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 9%, var(--panel)); }
+.toast.bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+.empty { border: 1px dashed var(--line); border-radius: 10px; padding: 1.2rem; text-align: center; font-size: 0.85rem; color: var(--muted); }
+.screen-stats { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); }
+.screen-stats b { color: var(--ink); font-weight: 500; }
+
+/* Passkey lab */
+.lab { border: 1px solid color-mix(in srgb, var(--warm) 45%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--warm) 7%, var(--panel)), var(--panel) 40%); border-radius: var(--r); padding: clamp(1rem, 2.6vw, 1.6rem); box-shadow: var(--shadow); min-width: 0; }
+.lab .pill.feat { color: var(--warm); border-color: color-mix(in srgb, var(--warm) 50%, transparent); background: color-mix(in srgb, var(--warm) 12%, transparent); }
+.lab-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); margin-top: 1rem; }
+@media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 1.5rem; } }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.checks li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-2); font-size: 0.85rem; min-width: 0; }
+.checks li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.lab-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lab-form { display: grid; gap: 0.75rem; }
+.creds { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.creds li { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-2); font-size: 0.85rem; min-width: 0; }
+.creds code { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.creds .who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); padding: 0.85rem 0.95rem; display: grid; gap: 0.55rem; min-width: 0; }
+.result h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.kv { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: 0.3rem 0.75rem; margin: 0; font-size: 0.82rem; }
+.kv dt { color: var(--muted); font-family: var(--f-mono); font-size: 0.72rem; padding-top: 0.1rem; }
+.kv dd { margin: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); max-height: 9.5rem; overflow-y: auto; }
+.log li { overflow-wrap: anywhere; }
+.log li b { color: var(--ink); font-weight: 500; }
+.note { font-size: 0.85rem; color: var(--ink); }
+.note p { margin: 0; }
+.note p + p { margin-top: 0.4rem; color: var(--muted); }
+
+/* Funnel */
+.funnel-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
+@media (min-width: 900px) { .funnel-grid { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 1.75rem; } }
+.drops { display: grid; gap: 0.5rem; }
+.drop { display: grid; grid-template-columns: minmax(0, 1fr) 6.2rem; gap: 0.6rem; align-items: center; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
+.drop label { font-size: 0.82rem; font-weight: 500; line-height: 1.3; }
+.drop .unit { position: relative; }
+.drop .unit .input { padding: 0.4rem 1.6rem 0.4rem 0.55rem; text-align: right; font-variant-numeric: tabular-nums; }
+.drop .unit span { position: absolute; right: 0.55rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.8rem; pointer-events: none; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+@media (max-width: 520px) { .kpis { grid-template-columns: 1fr; } }
+.kpi { min-width: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); display: grid; gap: 0.1rem; }
+.kpi .k-label { font-family: var(--f-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.kpi .k-val { font-family: var(--f-display); font-size: 1.55rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi .k-sub { font-size: 0.75rem; color: var(--muted); }
+.kpi.k-warn .k-val { color: var(--warm); font-size: 1.05rem; line-height: 1.3; padding-top: 0.25rem; }
+.fbars { display: grid; gap: 0.45rem; margin-top: 0.4rem; }
+.fbar { display: grid; gap: 0.2rem; }
+.fbar .row { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.8rem; }
+.fbar .row span:last-child { font-family: var(--f-mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fbar .track { height: 22px; border-radius: 6px; background: var(--bg-2); border: 1px solid var(--line); overflow: hidden; }
+.fbar .fill { height: 100%; background: color-mix(in srgb, var(--accent) 75%, transparent); border-radius: 5px; transition: width .25s ease; }
+.fbar.last .fill { background: var(--ok); }
+.fbar .lost { font-size: 0.72rem; color: var(--bad); font-family: var(--f-mono); }
+.axis { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 0.66rem; color: var(--muted); margin-top: 0.2rem; }
+.cmp { display: grid; gap: 0.4rem; }
+.cmp-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 3.4rem; gap: 0.6rem; align-items: center; font-size: 0.82rem; }
+.cmp-row .bar { height: 12px; border-radius: 4px; background: var(--bg-2); border: 1px solid var(--line); overflow: hidden; }
+.cmp-row .bar i { display: block; height: 100%; background: var(--muted); }
+.cmp-row.sel .bar i { background: var(--accent); }
+.cmp-row.sel { font-weight: 600; }
+.cmp-row .v { font-family: var(--f-mono); font-size: 0.75rem; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { .cmp-row { grid-template-columns: 5.8rem minmax(0, 1fr) 3rem; } }
+
+/* Teardown */
+.td-cards { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); align-content: start; }
+@media (min-width: 760px) { .td-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.td-card { padding: 1rem 1.1rem; min-width: 0; display: grid; gap: 0.5rem; align-content: start; }
+.td-card h3 { margin: 0; font-size: 1.05rem; }
+.td-card .url { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
+.td-card .big { font-family: var(--f-display); font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.td-card .big small { font-size: 0.45em; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 0.3rem; }
+.td-card ul { margin: 0; padding-left: 1.1rem; font-size: 0.84rem; color: var(--muted); display: grid; gap: 0.2rem; }
+.hosts { display: grid; gap: 1.1rem; }
+.hgroup h3 { margin: 0 0 0.45rem; font-size: 0.95rem; display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.hgroup h3 span { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); font-weight: 500; }
+.hrow { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 2.4rem; gap: 0.6rem; align-items: center; font-size: 0.78rem; padding: 0.12rem 0; }
+.hrow .h { font-family: var(--f-mono); font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hrow .bar { height: 10px; border-radius: 3px; background: var(--bg-2); overflow: hidden; }
+.hrow .bar i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--accent)); min-width: 2px; }
+.hrow .n { font-family: var(--f-mono); font-size: 0.72rem; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .hrow { grid-template-columns: minmax(0, 1fr) 2.4rem; } .hrow .bar { grid-column: 1 / -1; grid-row: 2; } }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.75rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 0.35rem; vertical-align: -1px; }
+.arch { display: grid; gap: 0.9rem; }
+.arch-row { display: grid; gap: 0.45rem; }
+.arch-row > b { font-size: 0.92rem; }
+.flow { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.flow li { font-family: var(--f-mono); font-size: 0.74rem; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--ink); }
+.flow li.v { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, var(--panel-2)); }
+.flow li.arrow { border: 0; background: none; padding: 0; color: var(--muted); }
+.arch-row p { margin: 0; font-size: 0.84rem; color: var(--muted); }
+.takeaways { list-style: none; counter-reset: t; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+.takeaways li { counter-increment: t; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.6rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 0.9rem; color: var(--muted); }
+.takeaways li::before { content: counter(t, decimal-leading-zero); font-family: var(--f-mono); color: var(--accent); font-size: 0.8rem; padding-top: 0.1rem; }
+.takeaways b { color: var(--ink); }
+.td-note { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); margin: 0; }
+.tbl td .pill { font-size: 0.66rem; }
+
+/* Spec extras */
+.spec-callout { margin-top: 0; display: flex; gap: 0.75rem; align-items: flex-start; }
+.spec-callout svg { width: 18px; height: 18px; flex: none; margin-top: 0.2rem; color: var(--accent); }
+.spec-callout p { margin: 0; color: var(--ink); }
+.spec-body section { scroll-margin-top: 5.5rem; min-width: 0; }
+.spec-body h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; letter-spacing: -0.01em; }
+.spec-body .tbl-wrap { margin-top: 0.85rem; }
+.spec-body ol { padding-left: 1.2rem; display: grid; gap: 0.5rem; margin: 0; }
+.spec-body ol li::marker { color: var(--accent); font-family: var(--f-mono); font-size: 0.85em; }
+.users { display: grid; gap: 0.75rem; grid-template-columns: 1fr; margin-top: 0.85rem; }
+@media (min-width: 640px) { .users { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.user-card { padding: 1rem 1.1rem; min-width: 0; }
+.user-card h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.user-card p { margin: 0; font-size: 0.86rem; }
+.phases { list-style: none; padding: 0; margin: 0.85rem 0 0; display: grid; gap: 0.6rem; }
+.phases li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); max-width: none; }
+.phases .when { font-family: var(--f-mono); font-size: 0.72rem; color: var(--accent); padding-top: 0.15rem; }
+.phases b { color: var(--ink); display: block; margin-bottom: 0.15rem; }
+@media (max-width: 520px) { .phases li { grid-template-columns: 1fr; gap: 0.25rem; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fbar .fill, .switch span, .switch span::after, .method { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<nav class="pnav" aria-label="Page">
+  <div class="wrap">
+    <a class="back" href="../../index.html#stack">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Back to portfolio
+    </a>
+    <div class="nav-right">
+      <a class="brand" href="../../index.html" aria-label="Aayush Mahapatra, home"><span class="mark" aria-hidden="true">AM</span><span class="brand-name">Aayush Mahapatra</span></a>
+      <button class="icon-btn" id="theme" type="button"></button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <header class="phero">
+    <div class="wrap">
+      <span class="concept">Company Stack · Layer 2 of 5 · Login &amp; identity</span>
+      <h1>Auth Studio</h1>
+      <p class="lede">A sign-up and sign-in flow builder for a fictional app. Toggle methods, watch the login screen change, model where people drop off, and register a real passkey on your own device. Backed by a teardown of how Clerk, Auth0 and Firebase Auth ship login today.</p>
+      <div class="facts-row">
+        <span><b>Layer:</b> Login &amp; identity</span>
+        <span><b>Vendors studied:</b> Clerk, Auth0, Firebase Auth</span>
+        <span><b>Built with:</b> HTML/CSS/JS</span>
+        <span><b>REA teardown:</b> 2026-10-25</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Project views">
+        <button class="tab" type="button" role="tab" id="tab-prototype" aria-controls="prototype" aria-selected="true">Prototype</button>
+        <button class="tab" type="button" role="tab" id="tab-teardown" aria-controls="teardown" aria-selected="false" tabindex="-1">REA teardown</button>
+        <button class="tab" type="button" role="tab" id="tab-spec" aria-controls="spec" aria-selected="false" tabindex="-1">PM spec</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- ===================== Prototype ===================== -->
+    <section id="prototype" role="tabpanel" aria-labelledby="tab-prototype" tabindex="0">
+      <div class="stack">
+
+        <!-- Builder -->
+        <div class="console">
+          <div class="con-bar">
+            <i></i><i></i><i></i>
+            <span class="path">auth-studio / fernway / login-flow</span>
+            <span class="sample-note">Sample data · prototype · no live vendor calls</span>
+          </div>
+          <div class="con-body">
+            <div class="builder">
+              <div class="cfg">
+                <div>
+                  <div class="sec-head"><h2>Flow builder</h2></div>
+                  <p class="sec-sub">Fernway is a fictional notes app. Pick the sign-in methods it offers; the screen on the right updates live and the funnel below re-estimates completion.</p>
+                </div>
+                <div>
+                  <p class="lbl" id="methods-lbl">Sign-in methods</p>
+                  <ul class="methods" id="methods" aria-labelledby="methods-lbl"></ul>
+                </div>
+                <div class="cfg-row">
+                  <div class="field">
+                    <label for="cfg-layout">Screen layout</label>
+                    <select class="select" id="cfg-layout">
+                      <option value="first">Identifier first</option>
+                      <option value="all">All on one screen</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="cfg-primary">Primary button</label>
+                    <select class="select" id="cfg-primary"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="preview-col">
+                <p class="lbl">Live login screen</p>
+                <div class="device">
+                  <div class="device-top"><span>fernway.app/<span id="pv-path">sign-in</span></span><span>9:41</span></div>
+                  <div class="screen" id="screen"></div>
+                </div>
+                <div class="screen-stats" id="screen-stats" aria-live="polite"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Passkey lab (special feature) -->
+        <section class="lab" aria-labelledby="lab-title">
+          <div class="sec-head">
+            <span class="pill feat">Special feature</span>
+            <h2 id="lab-title">Real passkeys, running locally</h2>
+          </div>
+          <p class="sec-sub">This is not a mock. The buttons below call the browser's WebAuthn API (<span class="mono">navigator.credentials.create</span> and <span class="mono">.get</span>) and your device's own authenticator: Touch ID, Face ID, Windows Hello or your Android screen lock. The relying party ID is this page's hostname.</p>
+
+          <div class="callout note">
+            <p><b>There is no server behind this demo.</b> It proves the device ceremony and the UX, not server-side signature verification. A real product stores the public key on its server, issues a fresh challenge per attempt and verifies the signature. Here the page only keeps the credential ID and a display name in this browser's localStorage.</p>
+            <p>Works on localhost and on HTTPS hosts. It will not work from a file:// URL, an IP address, or inside a cross-origin iframe.</p>
+          </div>
+
+          <div class="lab-grid">
+            <div class="stack">
+              <div>
+                <p class="lbl">Environment checks</p>
+                <ul class="checks" id="checks" aria-live="polite"></ul>
+              </div>
+              <div class="lab-form">
+                <div class="field">
+                  <label for="pk-name">Display name for the passkey</label>
+                  <input class="input" id="pk-name" type="text" maxlength="40" value="Demo user" autocomplete="off">
+                  <p class="hint">Shows up in your password manager as the account name. Use anything; it never leaves this browser.</p>
+                </div>
+                <div class="field">
+                  <label for="pk-attach">Authenticator</label>
+                  <select class="select" id="pk-attach">
+                    <option value="platform">This device (platform authenticator)</option>
+                    <option value="any">Any: this device, a phone or a security key</option>
+                  </select>
+                </div>
+                <div class="lab-actions">
+                  <button class="btn" type="button" id="pk-create">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M17 6l2 2M15 8l2 2"/></svg>
+                    Create passkey
+                  </button>
+                  <button class="btn ghost" type="button" id="pk-get">Sign in with passkey</button>
+                  <button class="btn ghost small" type="button" id="pk-forget">Forget passkey</button>
+                </div>
+                <p class="hint" id="pk-iframe-hint" hidden>This page is inside a frame. If the device prompt fails, <a id="pk-newtab" href="#" target="_blank" rel="noopener">open the page in its own tab</a>.</p>
+              </div>
+            </div>
+
+            <div class="stack">
+              <div>
+                <p class="lbl">Saved in this browser</p>
+                <ul class="creds" id="creds"></ul>
+              </div>
+              <div class="result" id="result" aria-live="polite"></div>
+              <div>
+                <p class="lbl">Ceremony log</p>
+                <ol class="log" id="log"></ol>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Funnel -->
+        <div class="console">
+          <div class="con-bar">
+            <i></i><i></i><i></i>
+            <span class="path">auth-studio / fernway / sign-up-funnel</span>
+            <span class="sample-note">Sample data · prototype · no live vendor calls</span>
+          </div>
+          <div class="con-body">
+            <div class="sec-head"><h2>Sign-up funnel</h2></div>
+            <p class="sec-sub">Each method has its own steps. Edit the drop-off at each step and the funnel redraws to scale. Defaults are illustrative assumptions for a fictional app, not industry benchmarks.</p>
+            <div class="funnel-grid">
+              <div class="stack">
+                <div class="cfg-row">
+                  <div class="field">
+                    <label for="fn-method">Method to model</label>
+                    <select class="select" id="fn-method"></select>
+                  </div>
+                  <div class="field">
+                    <label for="fn-visitors">Visitors to sign-up</label>
+                    <input class="input tnum" id="fn-visitors" type="number" min="1" max="10000000" step="100" value="10000">
+                  </div>
+                </div>
+                <div>
+                  <p class="lbl">Drop-off per step (assumptions)</p>
+                  <div class="drops" id="drops"></div>
+                </div>
+                <div><button class="linkish" type="button" id="fn-reset">Reset assumptions</button></div>
+              </div>
+              <div class="stack">
+                <div class="kpis" id="fn-kpis" aria-live="polite"></div>
+                <div>
+                  <p class="lbl" id="fn-chart-lbl">Funnel, drawn to scale (bar width = share of visitors)</p>
+                  <div class="fbars" id="fbars" role="img" aria-labelledby="fn-chart-lbl"></div>
+                  <div class="axis" aria-hidden="true"><span>0%</span><span>100% of visitors</span></div>
+                </div>
+                <div>
+                  <p class="lbl">Estimated completion by enabled method</p>
+                  <div class="cmp" id="cmp"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <p class="sample-note" style="margin-top:0.85rem">Sample data · prototype · no live vendor calls. Fernway, its funnel numbers and the simulated sign-in responses are fictional. Only the passkey ceremony is real, and it runs entirely on your device.</p>
+    </section>
+
+    <!-- ===================== Teardown ===================== -->
+    <section id="teardown" role="tabpanel" aria-labelledby="tab-teardown" tabindex="0" hidden>
+      <div class="stack">
+        <p class="td-note">Captured with REA on 2026-10-25 from public pages. Observations only; no vendor code reproduced.</p>
+
+        <div>
+          <div class="sec-head"><h2>What was captured</h2></div>
+          <p class="sec-sub">Headless Brave, empty profile, 1280x720. Network, frames, final DOM and accessibility tree. Nothing typed, no account created. Counts are for one page load.</p>
+          <div class="td-cards">
+            <div class="panel td-card">
+              <h3>Clerk</h3>
+              <span class="url">dashboard.clerk.com/sign-up</span>
+              <span class="big">145<small>requests</small></span>
+              <ul>
+                <li>11 hosts, 106 scripts</li>
+                <li>clerk-js v6 + Clerk UI v1 from the Frontend API host</li>
+                <li>GitHub, Google, then email + password on one screen</li>
+              </ul>
+            </div>
+            <div class="panel td-card">
+              <h3>Auth0</h3>
+              <span class="url">manage.auth0.com, then "Sign up"</span>
+              <span class="big">16<small>requests</small></span>
+              <ul>
+                <li>3 hosts, 2 scripts; login page alone: 10 requests</li>
+                <li>3 redirects into hosted Universal Login</li>
+                <li>Email first, 4 social buttons</li>
+              </ul>
+            </div>
+            <div class="panel td-card">
+              <h3>Firebase Auth</h3>
+              <span class="url">FirebaseUI public demo (firebaseapp.com)</span>
+              <span class="big">24<small>requests</small></span>
+              <ul>
+                <li>5 hosts, 7 scripts</li>
+                <li>Firebase JS SDK 9.13.0 + Google Identity Services</li>
+                <li>9 options incl. phone, email link, guest</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="padding: clamp(1rem, 2.4vw, 1.4rem);">
+          <div class="sec-head"><h2>Requests by host, one page load</h2></div>
+          <p class="sec-sub">All bars share one scale (longest = 107 requests). Clerk's count includes its whole dashboard app, so it overstates the cost of the SDK alone.</p>
+          <div class="legend" aria-hidden="true"><span><i style="background:var(--accent)"></i>Vendor first party</span><span><i style="background:var(--warm)"></i>Bot protection</span><span><i style="background:var(--muted)"></i>Other third party</span></div>
+          <div class="hosts" id="hosts" style="margin-top:0.9rem"></div>
+        </div>
+
+        <div class="panel" style="padding: clamp(1rem, 2.4vw, 1.4rem);">
+          <div class="sec-head"><h2>Three integration patterns</h2></div>
+          <p class="sec-sub">Where the login form lives decides who owns brand, security and the funnel data.</p>
+          <div class="arch">
+            <div class="arch-row">
+              <b>Clerk: embedded components</b>
+              <ul class="flow" aria-label="Clerk flow">
+                <li>Your page</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">clerk-js + UI from clerk.&lt;your domain&gt;</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">protect.clerk.com loader</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">Clerk Frontend API</li>
+              </ul>
+              <p>Form renders inside your DOM; no redirect. Your page carries the SDK weight and any third parties you add.</p>
+            </div>
+            <div class="arch-row">
+              <b>Auth0: hosted redirect (OIDC)</b>
+              <ul class="flow" aria-label="Auth0 flow">
+                <li>Your app</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">/authorize</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">Universal Login on vendor domain</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li>Callback with code</li>
+              </ul>
+              <p>3 redirects before the form. Vendor page is light (2 scripts) and owns passkey and captcha logic.</p>
+            </div>
+            <div class="arch-row">
+              <b>Firebase: SDK in page + provider popup</b>
+              <ul class="flow" aria-label="Firebase flow">
+                <li>Your page</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">firebase-auth from gstatic</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">Google / IdP popup or redirect</li><li class="arrow" aria-hidden="true">&rarr;</li>
+                <li class="v">Firebase Auth API</li>
+              </ul>
+              <p>Prebuilt UI is optional (FirebaseUI). reCAPTCHA guards phone OTP.</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-head"><h2>Side by side</h2></div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <caption class="sr-only">Vendor comparison from REA captures</caption>
+              <thead><tr><th scope="col">Signal</th><th scope="col">Clerk</th><th scope="col">Auth0</th><th scope="col">Firebase Auth</th></tr></thead>
+              <tbody>
+                <tr><td>Pattern</td><td>Embedded components</td><td>Hosted redirect</td><td>SDK + optional UI</td></tr>
+                <tr><td>Requests / hosts</td><td>145 / 11</td><td>16 / 3</td><td>24 / 5</td></tr>
+                <tr><td>Redirects to reach form</td><td>0</td><td>3</td><td>0</td></tr>
+                <tr><td>First sign-up screen</td><td>2 social + email + password</td><td>Email only, then next step</td><td>9 buttons, method chosen first</td></tr>
+                <tr><td>Social providers shown</td><td>2</td><td>4</td><td>8 + guest</td></tr>
+                <tr><td>Passkey signals in page</td><td><span class="pill">None seen</span></td><td><span class="pill ok">WebAuthn probes + passkey sign-up</span></td><td><span class="pill">None seen</span></td></tr>
+                <tr><td>Bot protection seen</td><td>Own loader on protect.clerk.com</td><td>Turnstile / Arkose code paths, loaded on demand</td><td>reCAPTCHA for phone OTP</td></tr>
+                <tr><td>Other third parties</td><td>Sentry, Stripe (2 iframes)</td><td>None</td><td>Google Fonts</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-head"><h2>PM takeaways</h2></div>
+          <ol class="takeaways">
+            <li><span><b>Choose the pattern before the vendor.</b> Hosted redirect (Auth0: 3 redirects, 16 requests) hands the form and its security to the vendor. Embedded components (Clerk) keep users on your domain but your page carries the SDK and every script you add.</span></li>
+            <li><span><b>Identifier first makes room for passkeys.</b> Auth0 asks for an email only, then checks <span class="mono">webauthn-platform-available</span> before it picks the next step. That one field is how you offer passkeys to capable devices without confusing everyone else.</span></li>
+            <li><span><b>Bot defence is part of the funnel.</b> Clerk loads its own protect loader on every visit, Auth0 keeps Turnstile and Arkose dormant until needed, Firebase puts reCAPTCHA in front of phone OTP. Model the challenge step as a drop-off, not a footnote.</span></li>
+            <li><span><b>More buttons is not more conversion.</b> The FirebaseUI demo shows 9 choices; Clerk shows 2 and Auth0 4. Every extra provider is a decision on step one and another recovery path to support.</span></li>
+            <li><span><b>Audit what rides along.</b> Sentry and Stripe loaded on Clerk's sign-up page. Auth pages handle credentials, so review every third party on them for privacy and content security policy.</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Spec ===================== -->
+    <section id="spec" role="tabpanel" aria-labelledby="tab-spec" tabindex="0" hidden>
+      <div class="spec">
+        <nav class="spec-toc" aria-label="Spec contents">
+          <a href="#s-why">Why every company needs this</a>
+          <a href="#s-problem">Problem</a>
+          <a href="#s-users">Users</a>
+          <a href="#s-build">Build vs buy</a>
+          <a href="#s-metrics">Key metrics</a>
+          <a href="#s-reqs">Requirements</a>
+          <a href="#s-risks">Risks and trade-offs</a>
+          <a href="#s-ship">What I'd ship first</a>
+        </nav>
+        <div class="spec-body">
+          <div class="callout spec-callout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+            <p>Concept spec for Fernway, a fictional app. Metrics are targets, not results. Vendor observations come from the REA teardown tab.</p>
+          </div>
+
+          <section id="s-why">
+            <h2>Why every company needs this layer</h2>
+            <p>Login is the front door to every product and the first funnel a new user meets. It decides how many visitors become accounts, and it holds the keys attackers want most. Few teams want to own password hashing, OAuth edge cases, bot defence and account recovery, so most buy it. The PM job is to pick the methods, the vendor pattern and the recovery story so that <strong>sign-up converts and accounts stay safe</strong>.</p>
+          </section>
+
+          <section id="s-problem">
+            <h2>Problem</h2>
+            <ul>
+              <li><strong>Every extra step leaks users.</strong> Password rules, email verification and SMS codes each lose a share of people who wanted in.</li>
+              <li><strong>Passwords are the weak point.</strong> Reuse and phishing lead to account takeover; SMS codes can be intercepted or pumped for fraud.</li>
+              <li><strong>Passwordless shifts the risk to recovery.</strong> When the passkey or inbox is lost, the recovery flow becomes the easiest way in for an attacker.</li>
+              <li><strong>Teams lack a shared model.</strong> Debates about "add Apple login" or "drop passwords" happen without a funnel or a cost per method.</li>
+            </ul>
+          </section>
+
+          <section id="s-users">
+            <h2>Users</h2>
+            <div class="users">
+              <div class="panel user-card"><h3>New visitor</h3><p class="muted">Wants in fast on whatever device they hold. Will leave at a slow inbox or a confusing choice.</p></div>
+              <div class="panel user-card"><h3>Returning user</h3><p class="muted">Wants one tap to sign in and a calm way back in after a lost phone.</p></div>
+              <div class="panel user-card"><h3>Growth and security leads</h3><p class="muted">Need completion by method, takeover rate and OTP spend on one page to make trade-offs.</p></div>
+            </div>
+          </section>
+
+          <section id="s-build">
+            <h2>Build vs buy</h2>
+            <p>Buy by default. Build only the parts that are product, such as onboarding after the account exists.</p>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Build vs buy options</caption>
+                <thead><tr><th scope="col">Option</th><th scope="col">Good for</th><th scope="col">Watch out for</th></tr></thead>
+                <tbody>
+                  <tr><td>Clerk</td><td>React and Next.js teams wanting drop-in, on-brand UI on their own domain</td><td>SDK weight on your pages; pricing per active user as you grow</td></tr>
+                  <tr><td>Auth0</td><td>Enterprise SSO, B2B orgs, mature hosted login with passkeys and bot defence</td><td>Redirect adds hops; cost and config sprawl at scale</td></tr>
+                  <tr><td>Firebase Auth</td><td>Mobile and Google-ecosystem apps, phone OTP, anonymous guests</td><td>Fewer B2B features; lock-in to the Firebase project model</td></tr>
+                  <tr><td>Supabase Auth</td><td>Apps already on Supabase Postgres, row-level security tied to users</td><td>More UI and edge cases are yours to build</td></tr>
+                  <tr><td>In-house</td><td>Unusual identity models or strict data residency</td><td>You own hashing, recovery, bot defence, audits and on-call forever</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-metrics">
+            <h2>Key metrics</h2>
+            <p>All values below are <strong>targets</strong> for a fictional app, set before launch.</p>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Metric targets</caption>
+                <thead><tr><th scope="col">Metric</th><th scope="col">Target</th><th scope="col">Why</th></tr></thead>
+                <tbody>
+                  <tr><td>Sign-up completion (visit to account)</td><td>Target: 65% or more</td><td>The headline growth number this layer owns</td></tr>
+                  <tr><td>Sign-in success rate</td><td>Target: 97% or more of attempts</td><td>Failures here are churn that looks like retention</td></tr>
+                  <tr><td>Passkey enrolment, capable devices</td><td>Target: 30% of new accounts in 90 days</td><td>Phishing-resistant accounts and faster sign-in</td></tr>
+                  <tr><td>Median time to sign in</td><td>Target: under 5 seconds</td><td>Proxy for friction on every visit</td></tr>
+                  <tr><td>Account takeover rate</td><td>Target: under 1 in 10,000 active accounts a month</td><td>The security side of the trade-off</td></tr>
+                  <tr><td>Recovery success within 24h</td><td>Target: 90% or more</td><td>Passwordless only works if recovery does</td></tr>
+                  <tr><td>OTP spend per new account</td><td>Target: within budget set by finance</td><td>SMS cost and pumping fraud scale with sign-ups</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-reqs">
+            <h2>Requirements</h2>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Requirements by priority</caption>
+                <thead><tr><th scope="col">Priority</th><th scope="col">Requirement</th></tr></thead>
+                <tbody>
+                  <tr><td>Must</td><td>Email magic link and Google sign-in; identifier-first screen; rate limits and bot challenge on sign-up</td></tr>
+                  <tr><td>Must</td><td>Passkey enrolment offered after first sign-in on capable devices; sign-in with passkey and autofill</td></tr>
+                  <tr><td>Must</td><td>Account recovery with at least two routes; recovery events alert the user on every other channel</td></tr>
+                  <tr><td>Must</td><td>Funnel events per step and method, so completion and drop-off are measured, not guessed</td></tr>
+                  <tr><td>Should</td><td>Phone OTP for markets where email is weak, with spend caps and fraud checks</td></tr>
+                  <tr><td>Should</td><td>Session and device list with remote sign-out</td></tr>
+                  <tr><td>Could</td><td>Password as a fallback for users who ask for it; SSO for team plans</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="s-risks">
+            <h2>Risks and trade-offs</h2>
+            <ul>
+              <li><strong>Conversion vs security.</strong> Email verification and captchas cut fake accounts and also cut real ones. Measure both and place challenges only where risk is high.</li>
+              <li><strong>Passwordless is only as strong as recovery.</strong> A passkey is phishing-resistant; an email reset link is not. Recovery needs friction, delays and notifications.</li>
+              <li><strong>Passkey UX is still uneven.</strong> Prompts differ by OS and browser, and users do not know where the passkey lives. Copy and a "Forget passkey" path matter, as the prototype shows.</li>
+              <li><strong>SMS OTP costs money and invites fraud.</strong> Toll fraud can turn sign-up into a bill. Cap per country and per device.</li>
+              <li><strong>Vendor lock-in.</strong> Password hashes and passkey credentials are hard to export. Confirm migration paths before signing.</li>
+            </ul>
+          </section>
+
+          <section id="s-ship">
+            <h2>What I'd ship first</h2>
+            <ol class="phases">
+              <li><span class="when">Weeks 1 to 2</span><span><b>Buy and instrument.</b> Hosted or embedded vendor login with magic link and Google, identifier-first screen, funnel events per step.</span></li>
+              <li><span class="when">Weeks 3 to 4</span><span><b>Recovery before passwordless.</b> Two recovery routes, alerts on recovery, support runbook.</span></li>
+              <li><span class="when">Weeks 5 to 6</span><span><b>Passkeys as an upgrade.</b> Offer enrolment after first sign-in on capable devices, then passkey autofill on return.</span></li>
+              <li><span class="when">Later</span><span><b>Tune with data.</b> Add phone OTP only where the funnel says email fails; revisit captchas by risk score.</span></li>
+            </ol>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="pfoot">
+  <div class="wrap">
+    <span>© 2026 Aayush Mahapatra</span>
+    <a href="../../index.html#stack">Back to portfolio</a>
+  </div>
+</footer>
+
+<script>
+'use strict';
+/* ---------- Model: pure data and funnel math (no DOM) ---------- */
+var METHODS = [
+  { key: 'passkey', name: 'Passkey', desc: 'Face ID, Touch ID or screen lock. No password to type or steal.', tags: [['ok', 'Phishing-resistant'], ['info', 'Fastest return']],
+    steps: [['Choose a method', 8], ['Enter email', 8], ['Device prompt (biometric)', 10]] },
+  { key: 'google', name: 'Google', desc: 'One tap with an existing Google account.', tags: [['info', 'Low friction'], ['warn', 'Depends on Google account']],
+    steps: [['Choose a method', 8], ['Google account chooser', 6], ['Consent screen', 6]] },
+  { key: 'magic', name: 'Email magic link', desc: 'A one-time link sent to the inbox.', tags: [['info', 'No password'], ['warn', 'Inbox switch']],
+    steps: [['Choose a method', 8], ['Enter email', 8], ['Open inbox and click link', 25]] },
+  { key: 'password', name: 'Email + password', desc: 'Familiar, but users reuse passwords.', tags: [['bad', 'Phishable'], ['warn', 'Needs reset flow']],
+    steps: [['Choose a method', 8], ['Enter email', 10], ['Create password', 18], ['Verify email code', 20]] },
+  { key: 'phone', name: 'Phone OTP', desc: 'Six-digit code by SMS.', tags: [['warn', 'SMS cost per code'], ['bad', 'SIM-swap risk']],
+    steps: [['Choose a method', 8], ['Enter phone number', 12], ['Wait for SMS', 8], ['Enter code', 12]] }
+];
+function methodByKey(k) { for (var i = 0; i < METHODS.length; i++) if (METHODS[i].key === k) return METHODS[i]; return null; }
+
+function clampPct(v) { v = Number(v); if (!isFinite(v)) return 0; return Math.min(100, Math.max(0, v)); }
+// Returns stages: visitors at start, then remaining after each step.
+function computeFunnel(visitors, steps) {
+  var n = Math.max(0, Number(visitors) || 0);
+  var out = [{ label: 'Visited sign-up', count: n, share: 1, lost: 0 }];
+  var share = 1, worst = null;
+  steps.forEach(function (s) {
+    var drop = clampPct(s[1]) / 100;
+    var lostShare = share * drop;
+    share = share * (1 - drop);
+    var st = { label: s[0], count: Math.round(n * share), share: share, lost: Math.round(n * lostShare), drop: drop * 100 };
+    if (!worst || st.lost > worst.lost) worst = st;
+    out.push(st);
+  });
+  return { stages: out, completion: share, accounts: Math.round(n * share), worst: worst };
+}
+
+/* ---------- State ---------- */
+var state = {
+  enabled: { passkey: true, google: true, magic: true, password: false, phone: false },
+  layout: 'first', primary: 'passkey', mode: 'signin', channel: 'email',
+  fnMethod: 'passkey', visitors: 10000, drops: {}
+};
+function resetDrops() { state.drops = {}; METHODS.forEach(function (m) { state.drops[m.key] = m.steps.map(function (s) { return s[1]; }); }); }
+resetDrops();
+function enabledList() { return METHODS.filter(function (m) { return state.enabled[m.key]; }); }
+function stepsFor(key) { var m = methodByKey(key); return m.steps.map(function (s, i) { return [s[0], state.drops[key][i]]; }); }
+
+/* ---------- Helpers ---------- */
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function pct(x, d) { return (x * 100).toFixed(d == null ? 1 : d) + '%'; }
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+
+/* ---------- Passkey lab: real WebAuthn, local only ---------- */
+var PK_KEY = 'authstudio.passkeys';
+function loadCreds() { try { var v = JSON.parse(localStorage.getItem(PK_KEY) || '[]'); return Array.isArray(v) ? v.filter(function (c) { return c && typeof c.id === 'string'; }) : []; } catch (e) { return []; } }
+function saveCreds(list) { try { localStorage.setItem(PK_KEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
+function clearCreds() { try { localStorage.removeItem(PK_KEY); return true; } catch (e) { return false; } }
+function b64url(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function fromB64url(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; var s = atob(str), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+function rand(n) { var b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
+function short(id) { return id.length > 22 ? id.slice(0, 10) + '...' + id.slice(-8) : id; }
+
+var env = { inIframe: false, file: false, ip: false, secure: false, api: false, platform: null };
+function detectEnv() {
+  try { env.inIframe = window.self !== window.top; } catch (e) { env.inIframe = true; }
+  env.file = location.protocol === 'file:';
+  var h = location.hostname || '';
+  env.ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.indexOf(':') !== -1 || h.charAt(0) === '[';
+  env.secure = !!window.isSecureContext;
+  env.api = !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+}
+function pkReady() { return env.api && env.secure && !env.file && !env.ip && !!location.hostname; }
+
+function renderChecks() {
+  var rows = [];
+  function row(label, cls, text) { rows.push('<li><span>' + label + '</span><span class="pill ' + cls + '">' + text + '</span></li>'); }
+  row('Origin', env.file ? 'bad' : 'ok', env.file ? 'file:// not allowed' : esc(location.protocol.replace(':', '')));
+  row('Secure context (HTTPS or localhost)', env.secure ? 'ok' : 'bad', env.secure ? 'Yes' : 'No');
+  row('Relying party ID', (env.ip || !location.hostname) ? 'bad' : 'ok', !location.hostname ? 'None' : env.ip ? 'IP address: use localhost' : esc(location.hostname));
+  row('WebAuthn API', env.api ? 'ok' : 'bad', env.api ? 'Available' : 'Not supported');
+  row('Platform authenticator', env.platform === true ? 'ok' : env.platform === false ? 'warn' : '', env.platform === true ? 'Ready' : env.platform === false ? 'Not found' : 'Checking');
+  row('Top-level window', env.inIframe ? 'warn' : 'ok', env.inIframe ? 'Inside a frame' : 'Yes');
+  $('checks').innerHTML = rows.join('');
+  var ready = pkReady();
+  $('pk-create').disabled = !ready; $('pk-get').disabled = !ready;
+  $('pk-iframe-hint').hidden = !env.inIframe;
+  $('pk-newtab').href = location.href.split('#')[0] + '#prototype';
+}
+
+var logItems = [];
+function log(msg) {
+  var t = new Date(); var hh = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ':' + String(t.getSeconds()).padStart(2, '0');
+  logItems.unshift('<li><b>' + hh + '</b> ' + esc(msg) + '</li>');
+  if (logItems.length > 30) logItems.length = 30;
+  $('log').innerHTML = logItems.join('');
+}
+function renderCreds() {
+  var list = loadCreds();
+  $('creds').innerHTML = list.length ? list.map(function (c) {
+    return '<li><span class="who">' + esc(c.name || 'Unnamed') + '</span><code title="Credential ID">' + esc(short(c.id)) + '</code></li>';
+  }).join('') : '<li><span class="muted">No passkey saved for this demo yet.</span></li>';
+  $('pk-forget').disabled = !list.length;
+}
+function showResult(kind, title, rows, foot) {
+  var pill = kind === 'ok' ? '<span class="pill ok">Success</span>' : kind === 'bad' ? '<span class="pill bad">Stopped</span>' : '<span class="pill info">Info</span>';
+  var html = '<h3>' + pill + esc(title) + '</h3>';
+  if (rows && rows.length) html += '<dl class="kv">' + rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>';
+  if (foot) html += '<p class="hint">' + foot + '</p>';
+  $('result').innerHTML = html;
+}
+function errText(e, phase) {
+  var n = e && e.name;
+  if (n === 'NotAllowedError') return env.inIframe ? 'The prompt was blocked or cancelled. Frames often block passkeys; try the page in its own tab.' : 'You cancelled the prompt, it timed out, or no matching passkey was found on this device.';
+  if (n === 'InvalidStateError') return 'A passkey for this demo already exists on this authenticator. Sign in with it, or remove it from your password manager first.';
+  if (n === 'SecurityError') return 'The browser rejected the relying party ID for this origin. Use localhost or an HTTPS domain.';
+  if (n === 'NotSupportedError') return 'This authenticator does not support the requested options. Try "Any" authenticator.';
+  if (n === 'AbortError') return 'The request was aborted.';
+  return (phase === 'create' ? 'Registration' : 'Sign-in') + ' failed: ' + ((e && e.message) || 'unknown error') + '.';
+}
+function parseClientData(buf) { try { return JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return null; } }
+function flagPills(authData) {
+  var b = new Uint8Array(authData); if (b.length < 37) return '<span class="pill">Unreadable</span>';
+  var f = b[32];
+  var up = !!(f & 1), uv = !!(f & 4);
+  return '<span class="pill ' + (up ? 'ok' : 'bad') + '">User present ' + (up ? 'yes' : 'no') + '</span><span class="pill ' + (uv ? 'ok' : 'warn') + '">User verified ' + (uv ? 'yes' : 'no') + '</span>';
+}
+function rpHashCheck(authData) {
+  if (!crypto.subtle) return Promise.resolve('<span class="pill">Not checked</span>');
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(location.hostname)).then(function (h) {
+    var a = new Uint8Array(h), b = new Uint8Array(authData).slice(0, 32), same = a.length === b.length;
+    for (var i = 0; same && i < a.length; i++) if (a[i] !== b[i]) same = false;
+    return '<span class="pill ' + (same ? 'ok' : 'bad') + '">' + (same ? 'Matches ' + esc(location.hostname) : 'Mismatch') + '</span>';
+  }).catch(function () { return '<span class="pill">Not checked</span>'; });
+}
+function localChecks(cd, challenge, type) {
+  if (!cd) return '<span class="pill bad">Unreadable</span>';
+  var okType = cd.type === type, okOrigin = cd.origin === location.origin, okCh = cd.challenge === b64url(challenge);
+  return '<span class="pill ' + (okType ? 'ok' : 'bad') + '">type ' + esc(cd.type) + '</span>' +
+    '<span class="pill ' + (okCh ? 'ok' : 'bad') + '">challenge ' + (okCh ? 'echoed' : 'differs') + '</span>' +
+    '<span class="pill ' + (okOrigin ? 'ok' : 'bad') + '">origin ' + (okOrigin ? 'matches' : 'differs') + '</span>';
+}
+var NO_SERVER = 'Signature not verified: there is no server holding the public key. A real backend would verify it and issue a session.';
+var busy = false;
+
+function pkCreate(nameOverride) {
+  if (busy || !pkReady()) return;
+  var name = (nameOverride || $('pk-name').value || '').trim().slice(0, 40) || 'Demo user';
+  var challenge = rand(32), userId = rand(16);
+  var existing = loadCreds();
+  var sel = { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' };
+  if ($('pk-attach').value === 'platform') sel.authenticatorAttachment = 'platform';
+  var opts = { publicKey: {
+    challenge: challenge,
+    rp: { name: 'Auth Studio demo', id: location.hostname },
+    user: { id: userId, name: name, displayName: name },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: sel, timeout: 60000, attestation: 'none',
+    excludeCredentials: existing.map(function (c) { try { return { type: 'public-key', id: fromB64url(c.id) }; } catch (e) { return null; } }).filter(Boolean)
+  } };
+  busy = true; log('create(): asking your device to make a passkey for "' + name + '" on ' + location.hostname);
+  navigator.credentials.create(opts).then(function (cred) {
+    var id = b64url(cred.rawId);
+    var list = loadCreds().filter(function (c) { return c.id !== id; });
+    list.push({ id: id, name: name });
+    var saved = saveCreds(list);
+    log('create(): device returned credential ' + short(id) + (saved ? '' : ' (localStorage unavailable, not saved)'));
+    var cd = parseClientData(cred.response.clientDataJSON);
+    var ad = cred.response.getAuthenticatorData ? cred.response.getAuthenticatorData() : null;
+    var transports = cred.response.getTransports ? cred.response.getTransports() : [];
+    var rows = [
+      ['Credential ID', '<span class="mono">' + esc(short(id)) + '</span>'],
+      ['Attachment', esc(cred.authenticatorAttachment || 'not reported')],
+      ['Transports', esc(transports.length ? transports.join(', ') : 'not reported')],
+      ['Client data', localChecks(cd, challenge, 'webauthn.create')]
+    ];
+    var p = ad ? rpHashCheck(ad).then(function (h) { rows.push(['RP ID hash', h]); rows.push(['Flags', flagPills(ad)]); }) : Promise.resolve();
+    return p.then(function () {
+      showResult('ok', 'Passkey created for "' + name + '"', rows, 'Stored here: credential ID and display name only' + (saved ? '' : ' (storage blocked, so nothing was kept)') + '. The private key never leaves your authenticator. ' + NO_SERVER);
+      renderCreds();
+    });
+  }).catch(function (e) {
+    log('create(): ' + (e && e.name ? e.name : 'Error'));
+    showResult('bad', 'No passkey created', null, esc(errText(e, 'create')));
+  }).then(function () { busy = false; });
+}
+
+function pkGet() {
+  if (busy || !pkReady()) return;
+  var challenge = rand(32);
+  busy = true; log('get(): asking your device for a passkey on ' + location.hostname);
+  navigator.credentials.get({ publicKey: { challenge: challenge, rpId: location.hostname, allowCredentials: [], userVerification: 'preferred', timeout: 60000 } }).then(function (cred) {
+    var id = b64url(cred.rawId);
+    var match = loadCreds().filter(function (c) { return c.id === id; })[0];
+    log('get(): device signed the challenge with ' + short(id) + (match ? ' (' + match.name + ')' : ' (not in this browser\'s list)'));
+    var cd = parseClientData(cred.response.clientDataJSON);
+    var ad = cred.response.authenticatorData;
+    var signBytes = cred.response.signature ? cred.response.signature.byteLength : 0;
+    var rows = [
+      ['Credential ID', '<span class="mono">' + esc(short(id)) + '</span>'],
+      ['Known here', match ? '<span class="pill ok">' + esc(match.name) + '</span>' : '<span class="pill warn">Not in local list</span>'],
+      ['Client data', localChecks(cd, challenge, 'webauthn.get')],
+      ['Signature', '<span class="pill">' + signBytes + ' bytes received</span><span class="pill warn">Not verified</span>']
+    ];
+    return rpHashCheck(ad).then(function (h) {
+      rows.push(['RP ID hash', h]); rows.push(['Flags', flagPills(ad)]);
+      showResult('ok', match ? 'Signed in as ' + match.name : 'Device returned a passkey for this site', rows,
+        (match ? '' : 'This passkey exists on your device but this browser forgot it, so the demo cannot name it. ') + NO_SERVER);
+      pvToast(match ? 'Passkey accepted on this device for ' + esc(match.name) + '. In a real app the server now verifies the signature.' : 'Device returned a passkey. In a real app the server now verifies it.', 'ok');
+    });
+  }).catch(function (e) {
+    log('get(): ' + (e && e.name ? e.name : 'Error'));
+    showResult('bad', 'Not signed in', null, esc(errText(e, 'get')));
+    pvToast(esc(errText(e, 'get')), 'bad');
+  }).then(function () { busy = false; });
+}
+
+function pkForget() {
+  var n = loadCreds().length;
+  var ok = clearCreds();
+  renderCreds();
+  log('forget: cleared ' + n + ' local record' + (n === 1 ? '' : 's'));
+  showResult('info', ok ? 'Forgotten in this browser' : 'Could not clear storage', null,
+    'The demo no longer remembers the credential ID. <b>The passkey itself still lives in your device\'s password manager</b> (iCloud Keychain, Google Password Manager, Windows Hello or a security key) until you delete it there, under the site name ' + esc(location.hostname || 'this host') + '.');
+}
+
+/* ---------- Builder: config + live preview ---------- */
+function renderMethods() {
+  $('methods').innerHTML = METHODS.map(function (m) {
+    return '<li><label class="method" for="m-' + m.key + '">' +
+      '<span class="switch"><input type="checkbox" id="m-' + m.key + '" data-k="' + m.key + '"' + (state.enabled[m.key] ? ' checked' : '') + '><span></span></span>' +
+      '<span><span class="m-name">' + esc(m.name) + '</span><span class="m-desc" style="display:block">' + esc(m.desc) + '</span>' +
+      '<span class="m-tags">' + m.tags.map(function (t) { return '<span class="pill ' + t[0] + '">' + esc(t[1]) + '</span>'; }).join('') + '</span></span>' +
+      '</label></li>';
+  }).join('');
+}
+function syncPrimary() {
+  var list = enabledList();
+  if (list.length && !state.enabled[state.primary]) state.primary = list[0].key;
+  $('cfg-primary').innerHTML = list.length ? list.map(function (m) { return '<option value="' + m.key + '"' + (m.key === state.primary ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') : '<option value="">No methods enabled</option>';
+  $('cfg-primary').disabled = !list.length;
+  if (list.length && !state.enabled[state.fnMethod]) state.fnMethod = state.primary;
+}
+
+var ICON_KEY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M17 6l2 2M15 8l2 2"/></svg>';
+var ICON_MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+var ICON_PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>';
+
+function renderPreview() {
+  var e = state.enabled, up = state.mode === 'signup', first = state.layout === 'first';
+  var hasEmail = e.password || e.magic || (e.passkey && up);
+  var p = state.primary;
+  if (!e.phone) state.channel = 'email';
+  if (!hasEmail && e.phone) state.channel = 'phone';
+  $('pv-path').textContent = up ? 'sign-up' : 'sign-in';
+  var h = '<div class="app-mark" aria-hidden="true">F</div>' +
+    '<h3>' + (up ? 'Create your Fernway account' : 'Sign in to Fernway') + '</h3>' +
+    '<p class="sub">' + (up ? 'Free for personal notes.' : 'Welcome back.') + '</p>' +
+    '<div class="seg" role="group" aria-label="Screen"><button type="button" data-mode="signin" aria-pressed="' + !up + '">Sign in</button><button type="button" data-mode="signup" aria-pressed="' + up + '">Create account</button></div>';
+  if (!enabledList().length) {
+    $('screen').innerHTML = h + '<div class="empty">No sign-in methods enabled. Turn one on to see the screen.</div>';
+    renderStats(); return;
+  }
+  var top = [];
+  if (e.passkey) top.push('<button type="button" class="sbtn' + (p === 'passkey' ? ' primary' : '') + '" data-act="passkey">' + ICON_KEY + (up ? 'Create account with a passkey' : 'Sign in with a passkey') + '</button>');
+  if (e.google) top.push('<button type="button" class="sbtn' + (p === 'google' ? ' primary' : '') + '" data-act="google"><span class="gmark" aria-hidden="true">G</span>Continue with Google</button>');
+  var form = [];
+  if (e.phone && hasEmail) form.push('<div class="seg" role="group" aria-label="Identifier type"><button type="button" data-ch="email" aria-pressed="' + (state.channel === 'email') + '">Email</button><button type="button" data-ch="phone" aria-pressed="' + (state.channel === 'phone') + '">Phone</button></div>');
+  if (state.channel === 'phone') {
+    form.push('<div class="field"><label for="pv-phone">Phone number</label><input class="input" id="pv-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 555 010 0199"></div>');
+    form.push('<button type="button" class="sbtn' + (p === 'phone' ? ' primary' : '') + '" data-act="phone">' + ICON_PHONE + 'Text me a code</button>');
+    form.push('<p class="hint">Standard SMS rates may apply.</p>');
+  } else if (hasEmail) {
+    var ac = e.passkey ? 'username webauthn' : (up ? 'email' : 'username');
+    form.push('<div class="field"><label for="pv-email">Email address</label><input class="input" id="pv-email" type="email" autocomplete="' + ac + '" placeholder="you@example.com"></div>');
+    if (first) {
+      form.push('<button type="button" class="sbtn' + ((p === 'password' || p === 'magic' || (p === 'passkey' && !e.google)) ? ' primary' : '') + '" data-act="continue">Continue</button>');
+      form.push('<p class="hint">Next step: ' + esc(nextStepText()) + '</p>');
+    } else {
+      if (e.password) form.push('<div class="field"><label for="pv-pass">' + (up ? 'Create a password' : 'Password') + '</label><input class="input" id="pv-pass" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" placeholder="' + (up ? 'At least 12 characters' : '') + '"></div>');
+      if (e.password) form.push('<button type="button" class="sbtn' + (p === 'password' ? ' primary' : '') + '" data-act="password">' + (up ? 'Create account' : 'Sign in') + '</button>');
+      if (e.magic) form.push('<button type="button" class="sbtn' + (p === 'magic' ? ' primary' : '') + '" data-act="magic">' + ICON_MAIL + 'Email me a sign-in link</button>');
+    }
+  }
+  h += top.join('');
+  if (top.length && form.length) h += '<div class="divider">or</div>';
+  h += form.join('');
+  h += '<div class="toast" id="pv-toast" role="status"></div>';
+  var foot = [];
+  if (!up && e.password) foot.push('<button type="button" class="linkish" data-act="forgot">Forgot password?</button>');
+  foot.push('<button type="button" class="linkish" data-act="recover">Lost access? Recover account</button>');
+  h += '<div class="screen-foot">' + foot.join('') + '</div>';
+  $('screen').innerHTML = h;
+  renderStats();
+}
+function nextStepText() {
+  var e = state.enabled, parts = [];
+  if (e.passkey) parts.push('passkey if this device has one');
+  if (e.password) parts.push('password');
+  if (e.magic) parts.push('sign-in link');
+  return parts.join(', then ') || 'verify email';
+}
+function renderStats() {
+  var scr = $('screen');
+  var fields = scr.querySelectorAll('input').length, buttons = scr.querySelectorAll('.sbtn').length;
+  var list = enabledList();
+  var m = methodByKey(state.primary);
+  var f = m && state.enabled[m.key] ? computeFunnel(1, stepsFor(m.key)) : null;
+  $('screen-stats').innerHTML = '<span>Fields on screen <b>' + fields + '</b></span><span>Action buttons <b>' + buttons + '</b></span><span>Methods <b>' + list.length + '</b></span>' +
+    (f ? '<span>Primary path completion <b>' + pct(f.completion) + '</b></span>' : '');
+}
+var toastTimer = null;
+function pvToast(html, kind) {
+  var t = $('pv-toast'); if (!t) return;
+  t.className = 'toast' + (kind ? ' ' + kind : '');
+  t.innerHTML = html;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { var x = $('pv-toast'); if (x) { x.innerHTML = ''; } }, 7000);
+}
+function onPreviewAction(act) {
+  var sim = ' Simulated: no request was sent to any auth provider.';
+  if (act === 'passkey') {
+    if (!pkReady()) { pvToast('Passkeys are unavailable here (see Environment checks below).', 'bad'); return; }
+    if (state.mode === 'signup') { var em = $('pv-email'); pkCreate(em && em.value.trim() ? em.value.trim() : null); pvToast('Your device prompt is open. Results appear in the passkey lab below.'); }
+    else { pkGet(); pvToast('Your device prompt is open. Choose a passkey for ' + esc(location.hostname) + '.'); }
+    return;
+  }
+  var msgs = {
+    google: 'Would open the Google account chooser in a popup, then return with an ID token.',
+    continue: 'Would look up the email and show the next step: ' + esc(nextStepText()) + '.',
+    password: state.mode === 'signup' ? 'Would hash the password server-side and send a verification code.' : 'Would check the password and apply rate limits.',
+    magic: 'Would email a one-time link that expires in 15 minutes.',
+    phone: 'Would send a 6-digit SMS code after a bot check. Each code costs money.',
+    forgot: 'Would email a reset link and alert the user on every other channel.',
+    recover: 'Would start recovery: a second factor, a backup code or a support review with a waiting period.'
+  };
+  pvToast(esc(msgs[act] || 'Done.') + sim);
+}
+
+/* ---------- Funnel UI ---------- */
+function renderFunnelControls() {
+  var list = enabledList(); if (!list.length) list = METHODS;
+  if (!list.some(function (m) { return m.key === state.fnMethod; })) state.fnMethod = list[0].key;
+  $('fn-method').innerHTML = list.map(function (m) { return '<option value="' + m.key + '"' + (m.key === state.fnMethod ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('');
+  var m = methodByKey(state.fnMethod);
+  $('drops').innerHTML = m.steps.map(function (s, i) {
+    return '<div class="drop"><label for="drop-' + i + '">' + esc(s[0]) + '</label><span class="unit"><input class="input" id="drop-' + i + '" data-i="' + i + '" type="number" min="0" max="100" step="1" inputmode="decimal" value="' + state.drops[m.key][i] + '"><span aria-hidden="true">%</span></span></div>';
+  }).join('');
+}
+function renderFunnel() {
+  var key = state.fnMethod, m = methodByKey(key);
+  var f = computeFunnel(state.visitors, stepsFor(key));
+  $('fn-kpis').innerHTML =
+    '<div class="kpi"><span class="k-label">Est. completion</span><span class="k-val">' + pct(f.completion) + '</span><span class="k-sub">' + esc(m.name) + '</span></div>' +
+    '<div class="kpi"><span class="k-label">Accounts created</span><span class="k-val">' + fmt(f.accounts) + '</span><span class="k-sub">of ' + fmt(state.visitors) + ' visitors</span></div>' +
+    '<div class="kpi k-warn"><span class="k-label">Biggest leak</span><span class="k-val">' + (f.worst ? esc(f.worst.label) : 'None') + '</span><span class="k-sub">' + (f.worst ? fmt(f.worst.lost) + ' people lost' : '') + '</span></div>';
+  $('fbars').setAttribute('aria-label', esc(m.name) + ' funnel: ' + f.stages.map(function (s) { return s.label + ' ' + pct(s.share); }).join(', '));
+  $('fbars').innerHTML = f.stages.map(function (s, i) {
+    var last = i === f.stages.length - 1;
+    return '<div class="fbar' + (last ? ' last' : '') + '"><div class="row"><span>' + esc(i === 0 ? s.label : 'After: ' + s.label) + '</span><span>' + fmt(s.count) + ' · ' + pct(s.share) + '</span></div>' +
+      '<div class="track"><div class="fill" style="width:' + (s.share * 100).toFixed(2) + '%"></div></div>' +
+      (i > 0 && s.lost > 0 ? '<span class="lost">-' + fmt(s.lost) + ' at this step (' + s.drop.toFixed(0) + '% drop)</span>' : '') + '</div>';
+  }).join('');
+  var list = enabledList(); if (!list.length) list = METHODS;
+  $('cmp').innerHTML = list.map(function (mm) {
+    var c = computeFunnel(1, stepsFor(mm.key)).completion;
+    return '<div class="cmp-row' + (mm.key === key ? ' sel' : '') + '"><span>' + esc(mm.name) + '</span><span class="bar" aria-hidden="true"><i style="width:' + (c * 100).toFixed(2) + '%"></i></span><span class="v">' + pct(c) + '</span></div>';
+  }).join('');
+  renderStats();
+}
+
+/* ---------- Teardown chart (REA data, one page load) ---------- */
+var HOSTS = [
+  { vendor: 'Clerk', page: 'dashboard.clerk.com/sign-up', total: 145, rows: [
+    ['dashboard.clerk.com', 107, 'v'], ['*.client.protect.clerk.com', 10, 'b'], ['clerk.clerk.com', 8, 'v'], ['sentry.io (ingest)', 5, 'o'],
+    ['js.stripe.com', 3, 'o'], ['inline / blob', 3, 'v'], ['cdn.protect.clerk.com', 2, 'b'], ['clerk-telemetry.com', 2, 'v'],
+    ['img.clerk.com', 2, 'v'], ['m.stripe.network', 2, 'o'], ['m.stripe.com', 1, 'o']] },
+  { vendor: 'Firebase Auth', page: 'FirebaseUI demo', total: 24, rows: [
+    ['www.gstatic.com', 11, 'v'], ['fir-ui-demo-84a6c.firebaseapp.com', 8, 'v'], ['accounts.google.com', 3, 'v'], ['fonts.googleapis.com', 1, 'o'], ['fonts.gstatic.com', 1, 'o']] },
+  { vendor: 'Auth0', page: 'Universal Login sign-up', total: 16, rows: [
+    ['cdn.auth0.com', 11, 'v'], ['auth0.auth0.com', 3, 'v'], ['manage.auth0.com', 2, 'v']] }
+];
+function renderHosts() {
+  var max = 107, col = { v: 'var(--accent)', b: 'var(--warm)', o: 'var(--muted)' };
+  $('hosts').innerHTML = HOSTS.map(function (g) {
+    return '<div class="hgroup"><h3>' + esc(g.vendor) + ' <span>' + esc(g.page) + ' · ' + g.total + ' requests · ' + g.rows.length + ' hosts</span></h3>' +
+      '<div role="list">' + g.rows.map(function (r) {
+        return '<div class="hrow" role="listitem"><span class="h" title="' + esc(r[0]) + '">' + esc(r[0]) + '</span><span class="bar" aria-hidden="true"><i style="--c:' + col[r[2]] + ';width:' + (r[1] / max * 100).toFixed(2) + '%"></i></span><span class="n">' + r[1] + '</span></div>';
+      }).join('') + '</div></div>';
+  }).join('');
+}
+
+/* ---------- Wiring ---------- */
+(function init() {
+  initThemeToggle($('theme'));
+  detectEnv();
+  renderMethods(); syncPrimary();
+  $('cfg-layout').value = state.layout;
+  renderPreview(); renderFunnelControls(); renderFunnel(); renderHosts();
+  renderChecks(); renderCreds();
+  showResult('info', 'Ready when you are', null, pkReady() ? 'Create a passkey, then sign in with it. Your device will show its own prompt.' : 'Passkeys cannot run on this origin. See the checks on the left.');
+  log('Page loaded on ' + (location.origin && location.origin !== 'null' ? location.origin : location.protocol));
+  if (pkReady() && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+    window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) { env.platform = !!v; renderChecks(); }).catch(function () { env.platform = false; renderChecks(); });
+  } else { env.platform = false; renderChecks(); }
+
+  $('methods').addEventListener('change', function (ev) {
+    var k = ev.target.getAttribute('data-k'); if (!k) return;
+    state.enabled[k] = ev.target.checked;
+    syncPrimary(); renderPreview(); renderFunnelControls(); renderFunnel();
+  });
+  $('cfg-layout').addEventListener('change', function (ev) { state.layout = ev.target.value; renderPreview(); });
+  $('cfg-primary').addEventListener('change', function (ev) { state.primary = ev.target.value; state.fnMethod = ev.target.value; renderPreview(); renderFunnelControls(); renderFunnel(); });
+  $('screen').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.mode) { state.mode = b.dataset.mode; renderPreview(); var nb = $('screen').querySelector('[data-mode="' + state.mode + '"]'); if (nb) nb.focus(); return; }
+    if (b.dataset.ch) { state.channel = b.dataset.ch; renderPreview(); var cb = $('screen').querySelector('[data-ch="' + state.channel + '"]'); if (cb) cb.focus(); return; }
+    if (b.dataset.act) onPreviewAction(b.dataset.act);
+  });
+  $('fn-method').addEventListener('change', function (ev) { state.fnMethod = ev.target.value; renderFunnelControls(); renderFunnel(); });
+  $('fn-visitors').addEventListener('input', function (ev) { var v = Math.round(Number(ev.target.value)); state.visitors = isFinite(v) && v > 0 ? Math.min(v, 10000000) : 0; renderFunnel(); });
+  $('drops').addEventListener('input', function (ev) { var i = ev.target.getAttribute('data-i'); if (i == null) return; state.drops[state.fnMethod][Number(i)] = clampPct(ev.target.value); renderFunnel(); });
+  $('fn-reset').addEventListener('click', function () { resetDrops(); state.visitors = 10000; $('fn-visitors').value = 10000; renderFunnelControls(); renderFunnel(); });
+  $('pk-create').addEventListener('click', function () { pkCreate(); });
+  $('pk-get').addEventListener('click', pkGet);
+  $('pk-forget').addEventListener('click', pkForget);
+
+  /* Tabs */
+  var tabs = [$('tab-prototype'), $('tab-teardown'), $('tab-spec')];
+  function selectTab(name, updateHash) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('aria-controls') === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (updateHash && history.replaceState) history.replaceState(null, '', '#' + name);
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(t.getAttribute('aria-controls'), true); });
+    t.addEventListener('keydown', function (e) {
+      var n = null;
+      if (e.key === 'ArrowRight') n = tabs[(i + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft') n = tabs[(i + tabs.length - 1) % tabs.length];
+      else if (e.key === 'Home') n = tabs[0];
+      else if (e.key === 'End') n = tabs[tabs.length - 1];
+      if (!n) return;
+      e.preventDefault(); selectTab(n.getAttribute('aria-controls'), true); n.focus();
+    });
+  });
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'prototype' || h === 'teardown' || h === 'spec') selectTab(h, false);
+    else if (h.indexOf('s-') === 0) selectTab('spec', false);
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>
